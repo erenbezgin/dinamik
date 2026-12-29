@@ -28,7 +28,7 @@ public sealed partial class IslandWindow : Window
 
     readonly nint _hwnd;
     readonly Native.SubclassProc _proc;
-    readonly DispatcherQueueTimer _tick, _hoverTimer, _settle;
+    readonly DispatcherQueueTimer _tick, _hoverTimer, _settle, _barTimer;
     readonly MediaService _media;
     readonly NotificationService _notifications;
     readonly Queue<IslandNotification> _queue = new();
@@ -37,11 +37,10 @@ public sealed partial class IslandWindow : Window
     Compositor _compositor = null!;
     CompositionRoundedRectangleGeometry _shape = null!;
     readonly List<Rectangle> _bars = [];
-    bool _barsMoving;
 
     View? _view;
     bool _ready, _hover, _hidden;
-    int _outside;
+    int _changing;
     double _scale = 1;
     nint _monitor, _lastForeground;
     IslandNotification? _note;
@@ -64,9 +63,9 @@ public sealed partial class IslandWindow : Window
         ApplyText();
 
         _tick = Timer(1000, OnTick);
-        _hoverTimer = Timer(90, OnHoverTick);
+        _hoverTimer = Timer(80, OnHoverTick);
+        _barTimer = Timer(50, StepBars);
         _settle = Timer(650, () => { _settle!.Stop(); SetRegion(Shape(_view!.Value)); });
-        Root.PointerMoved += (_, _) => { if (!_hoverTimer.IsRunning && CursorInside()) { _outside = 0; _hoverTimer.Start(); } };
         Root.RightTapped += (_, _) => Message?.Invoke(_hwnd, Native.WM_APP, 0, (nint)Native.WM_RBUTTONUP);
         Root.Loaded += OnLoaded;
         _media.TrackChanged += OnTrackChanged;
@@ -212,18 +211,24 @@ public sealed partial class IslandWindow : Window
         UpdateBars();
     }
 
+    /// <summary>
+    /// Asks where the cursor is instead of waiting for XAML pointer events, which now and then go missing in a
+    /// window that never activates. Two looks in a row are needed, so just passing by does not open the island.
+    /// </summary>
     void OnHoverTick()
     {
-        if (CursorInside())
-        {
-            _outside = 0;
-            if (!_hover) { _hover = true; Refresh(); }
-        }
-        else if (++_outside >= 2)
-        {
-            _hoverTimer.Stop();
-            if (_hover) { _hover = false; Refresh(); }
-        }
+        bool inside = CursorInside() && (_hover || CursorOverUs());
+        if (inside == _hover) { _changing = 0; return; }
+        if (++_changing < 2) return;
+        _changing = 0;
+        _hover = inside;
+        Refresh();
+    }
+
+    bool CursorOverUs()
+    {
+        Native.GetCursorPos(out var p);
+        return Native.GetAncestor(Native.WindowFromPoint(p), 2) == _hwnd;
     }
 
     void OnTick()
@@ -244,6 +249,7 @@ public sealed partial class IslandWindow : Window
         {
             _hidden = full;
             if (full) { _hover = false; _hoverTimer.Stop(); _note = null; _queue.Clear(); Refresh(); }
+            else _hoverTimer.Start();
             UpdateBars();
             Native.ShowWindow(_hwnd, full ? Native.SW_HIDE : Native.SW_SHOWNOACTIVATE);
         }
@@ -292,6 +298,7 @@ public sealed partial class IslandWindow : Window
         _ready = true;
         Refresh();
         _tick.Start();
+        _hoverTimer.Start();
         _ = StartServicesAsync();
     }
 
@@ -404,29 +411,30 @@ public sealed partial class IslandWindow : Window
     void UpdateBars()
     {
         if (!_ready) return;
-        // Endless animations keep the GPU awake, so they only run while somebody can see them.
         bool move = _animate && Settings.Current.Equalizer && _media.Playing && !_hidden && (_view is View.Media or View.MediaOpen);
-        if (move == _barsMoving) return;
-        _barsMoving = move;
-        float[][] heights = [[.35f, .8f, .45f, 1f, .3f], [.7f, .3f, 1f, .5f, .85f], [1f, .55f, .8f, .35f, .7f], [.5f, .95f, .35f, .75f, .45f], [.3f, .6f, .9f, .4f, .65f]];
+        if (move == _barTimer.IsRunning) return;
+        if (move) { _barTimer.Start(); return; }
+        _barTimer.Stop();
+        foreach (var bar in _bars)
+        {
+            var rest = _compositor.CreateScalarKeyFrameAnimation();
+            rest.InsertKeyFrame(1, 0.2f);
+            rest.Duration = TimeSpan.FromMilliseconds(250);
+            ElementCompositionPreview.GetElementVisual(bar).StartAnimation("Scale.Y", rest);
+        }
+    }
+
+    /// <summary>
+    /// Endless compositor animations redraw at the screen's full rate, which cost 2% CPU at 144 Hz.
+    /// Twenty steps a second look the same on bars this small.
+    /// </summary>
+    void StepBars()
+    {
+        double t = Environment.TickCount64 / 1000.0;
         for (int i = 0; i < _bars.Count; i++)
         {
-            var v = ElementCompositionPreview.GetElementVisual(_bars[i]);
-            var a = _compositor.CreateScalarKeyFrameAnimation();
-            if (move)
-            {
-                var h = heights[i];
-                for (int k = 0; k < h.Length; k++) a.InsertKeyFrame((float)k / h.Length, h[k]);
-                a.InsertKeyFrame(1, h[0]);
-                a.Duration = TimeSpan.FromMilliseconds(1500 + i * 130);
-                a.IterationBehavior = AnimationIterationBehavior.Forever;
-            }
-            else
-            {
-                a.InsertKeyFrame(1, 0.2f);
-                a.Duration = TimeSpan.FromMilliseconds(250);
-            }
-            v.StartAnimation("Scale.Y", a);
+            double wave = Math.Sin(t * (5.1 + i * 0.7) + i * 1.9) * 0.6 + Math.Sin(t * (8.3 - i * 0.9) + i * 0.8) * 0.4;
+            ElementCompositionPreview.GetElementVisual(_bars[i]).Scale = new Vector3(1, (float)(0.6 + wave * 0.38), 1);
         }
     }
 

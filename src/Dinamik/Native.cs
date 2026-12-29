@@ -55,6 +55,8 @@ static class Native
     [DllImport("user32")] public static extern bool GetWindowRect(nint hwnd, out RECT rect);
     [DllImport("user32")] public static extern bool GetClientRect(nint hwnd, out RECT rect);
     [DllImport("user32")] public static extern bool GetCursorPos(out POINT point);
+    [DllImport("user32")] public static extern nint WindowFromPoint(POINT point);
+    [DllImport("user32")] public static extern nint GetAncestor(nint hwnd, uint flags);
     [DllImport("user32")] public static extern nint GetForegroundWindow();
     [DllImport("user32")] public static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32")] public static extern bool IsZoomed(nint hwnd);

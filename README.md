@@ -1,0 +1,44 @@
+<h1 align="center">Dinamik</h1>
+<p align="center">A dynamic island for Windows that moves the way it should.</p>
+<p align="center"><img src="docs/demo.gif" width="480" alt="The island showing a song, opening on hover, skipping a track and showing a notification"></p>
+<p align="center"><a href="README.tr.md">Türkçe</a></p>
+
+## What it does
+
+- **Rests as a small clock** at the top centre of your screen, and opens when you point at it.
+- **Music:** cover, title, seek bar, previous, play/pause and next, for any player that shows up in Windows' own media controls.
+- **Notifications** appear in the island. Click one to open its app.
+- **Stays out of the way:** never takes focus, never shows in the taskbar or Alt+Tab, lets clicks through around it, and hides in full screen games and videos.
+- **Settings:** start with Windows, choice of screen, top gap, sound bars, English and Turkish. Right-click the island or use the tray icon.
+
+## Install
+
+Run `Dinamik-Setup-x.y.z.exe`. It installs for your user only and needs no administrator rights. The installer is not code-signed yet, so Windows may show a SmartScreen warning.
+
+Requires Windows 10 version 2004 or later, 64-bit. Developed and tested on Windows 11.
+
+## Build
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and, for the installer, [Inno Setup 6](https://jrsoftware.org/isinfo.php). Visual Studio is not required.
+
+```powershell
+dotnet run --project src/Dinamik   # run it
+./build.ps1                        # build the app and installer into dist\
+```
+
+## How it works
+
+- C#, .NET 10 and WinUI 3. The window is a fixed transparent canvas that never resizes. Springs on the compositor thread animate a single rounded rectangle that clips it, so motion stays smooth while the app is busy.
+- Measured on a Ryzen laptop at 144 Hz: about 0.04% CPU at rest, 0.5% while music plays, and 110 MB of private memory.
+- Windows only offers its notification event to packaged apps, and listing notifications takes seconds. Dinamik watches Windows' notification store for new ids and then reads the content through the official listener API. The store is undocumented; if its format changes, Dinamik falls back to the slower listing.
+
+Nothing leaves your computer: Dinamik makes no network requests.
+
+## Known limits
+
+- Windows still shows its own notification banner as well.
+- Not yet tested on multi-monitor or mixed-DPI setups. Reports are welcome.
+
+## License
+
+[MIT](LICENSE)

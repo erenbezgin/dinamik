@@ -1,0 +1,36 @@
+<h1 align="center">Dinamik</h1>
+<p align="center">Windows için, olması gerektiği gibi hareket eden bir dinamik ada.</p>
+<p align="center"><img src="docs/demo.gif" width="480" alt="Şarkıyı gösteren, üstüne gelince açılan ve bildirim gösteren ada"></p>
+<p align="center"><a href="README.md">English</a></p>
+
+## Neler yapar
+
+- Ekranın üst ortasında **küçük bir saat** olarak durur, üstüne gelince açılır.
+- **Müzik:** kapak, şarkı adı, ilerleme çubuğu, önceki, oynat/duraklat ve sonraki. Windows'un medya denetimlerinde görünen her çalarla çalışır.
+- **Bildirimler** adada belirir. Tıklayınca ilgili uygulama açılır.
+- **Yoldan çekilir:** odağı çalmaz, görev çubuğunda ve Alt+Tab'da görünmez, çevresindeki tıklamaları engellemez, tam ekran oyun ve videolarda gizlenir.
+- **Ayarlar:** Windows ile başlatma, ekran seçimi, üst boşluk, ses çubukları, Türkçe ve İngilizce. Adaya sağ tıkla ya da tepsi simgesini kullan.
+
+## Kurulum
+
+`Dinamik-Setup-x.y.z.exe` dosyasını çalıştır. Yalnızca senin hesabına kurulur, yönetici izni istemez. Paket henüz imzalı olmadığı için Windows SmartScreen uyarısı gösterebilir.
+
+Windows 10 sürüm 2004 veya üstü, 64 bit gerekir. Windows 11'de geliştirildi ve denendi.
+
+## Derleme
+
+[.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) ve kurulum paketi için [Inno Setup 6](https://jrsoftware.org/isinfo.php) yeterli.
+
+```powershell
+dotnet run --project src/Dinamik
+./build.ps1
+```
+
+## Bilinen sınırlar
+
+- Windows kendi bildirim balonunu da göstermeye devam eder.
+- Çoklu monitör ve farklı ölçekli ekranlarda henüz denenmedi.
+
+## Lisans
+
+[MIT](LICENSE)
