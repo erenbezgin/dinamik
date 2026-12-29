@@ -1,0 +1,544 @@
+using System.Numerics;
+
+using Microsoft.UI.Composition;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Shapes;
+
+namespace Dinamik;
+
+/// <summary>
+/// The island. The window itself never moves or resizes while animating: it is a fixed transparent canvas,
+/// and springs on the compositor thread change the shape drawn inside it. A window region keeps clicks
+/// outside the shape going to whatever is underneath.
+/// </summary>
+public sealed partial class IslandWindow : Window
+{
+    enum View { Clock, Media, ClockOpen, MediaOpen, Notification }
+
+    const double CanvasW = 460, CanvasH = 200;
+    static readonly TimeSpan NotificationTime = TimeSpan.FromSeconds(5), PausedMediaTime = TimeSpan.FromMinutes(2);
+
+    readonly nint _hwnd;
+    readonly Native.SubclassProc _proc;
+    readonly DispatcherQueueTimer _tick, _hoverTimer, _settle;
+    readonly MediaService _media;
+    readonly NotificationService _notifications;
+    readonly Queue<IslandNotification> _queue = new();
+    readonly bool _animate = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
+
+    Compositor _compositor = null!;
+    CompositionRoundedRectangleGeometry _shape = null!;
+    readonly List<Rectangle> _bars = [];
+    bool _barsMoving;
+
+    View? _view;
+    bool _ready, _hover, _hidden;
+    int _outside;
+    double _scale = 1;
+    nint _monitor, _lastForeground;
+    IslandNotification? _note;
+    DateTime _noteUntil;
+
+    public event Action? SettingsRequested;
+    public event Action<nint, uint, nint, nint>? Message;
+    public nint Handle => _hwnd;
+
+    public IslandWindow()
+    {
+        InitializeComponent();
+        Title = "Dinamik";
+        _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
+        _media = new MediaService(DispatcherQueue);
+        _notifications = new NotificationService(DispatcherQueue);
+        _proc = WndProc;
+        ConfigureWindow();
+        BuildBars();
+        ApplyText();
+
+        _tick = Timer(1000, OnTick);
+        _hoverTimer = Timer(90, OnHoverTick);
+        _settle = Timer(650, () => { _settle!.Stop(); SetRegion(Shape(_view!.Value)); });
+        Root.PointerMoved += (_, _) => { if (!_hoverTimer.IsRunning && CursorInside()) { _outside = 0; _hoverTimer.Start(); } };
+        Root.RightTapped += (_, _) => Message?.Invoke(_hwnd, Native.WM_APP, 0, (nint)Native.WM_RBUTTONUP);
+        Root.Loaded += OnLoaded;
+        _media.TrackChanged += OnTrackChanged;
+        _media.PlaybackChanged += OnPlaybackChanged;
+        _notifications.Arrived += n => { if (!_hidden && _queue.Count < 5) { _queue.Enqueue(n); NextNotification(); } };
+        Settings.Changed += OnSettingsChanged;
+    }
+
+    DispatcherQueueTimer Timer(int ms, Action action)
+    {
+        var t = DispatcherQueue.CreateTimer();
+        t.Interval = TimeSpan.FromMilliseconds(ms);
+        t.Tick += (_, _) => action();
+        return t;
+    }
+
+    // ---- Window -----------------------------------------------------------------------------------------
+
+    void ConfigureWindow()
+    {
+        SystemBackdrop = new TransparentBackdrop();
+        var presenter = (OverlappedPresenter)AppWindow.Presenter;
+        presenter.SetBorderAndTitleBar(false, false);
+        presenter.IsResizable = false;
+
+        long ex = Native.GetWindowLong(_hwnd, Native.GWL_EXSTYLE);
+        Native.SetWindowLong(_hwnd, Native.GWL_EXSTYLE, (nint)((ex | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE) & ~Native.WS_EX_APPWINDOW));
+        long style = Native.GetWindowLong(_hwnd, Native.GWL_STYLE);
+        Native.SetWindowLong(_hwnd, Native.GWL_STYLE, (nint)(style & ~(Native.WS_CAPTION | Native.WS_THICKFRAME)));
+
+        const int CornerPreference = 33, DoNotRound = 1, BorderColor = 34, ColorNone = unchecked((int)0xFFFFFFFE);
+        Native.DwmSetWindowAttribute(_hwnd, CornerPreference, DoNotRound, 4);
+        Native.DwmSetWindowAttribute(_hwnd, BorderColor, ColorNone, 4);
+        // An empty blur region is what makes DWM honour the window's alpha channel.
+        var none = Native.CreateRectRgn(-2, -2, -1, -1);
+        Native.DwmEnableBlurBehindWindow(_hwnd, new Native.BLURBEHIND { Flags = 3, Enable = true, Region = none });
+        Native.DeleteObject(none);
+        Native.SetWindowSubclass(_hwnd, _proc, 1, 0);
+    }
+
+    nint WndProc(nint hwnd, uint msg, nint wp, nint lp, nuint id, nuint data)
+    {
+        switch (msg)
+        {
+            case Native.WM_MOUSEACTIVATE:
+                return Native.MA_NOACTIVATE;
+            case Native.WM_ERASEBKGND:
+                const int BlackBrush = 4; // black with zero alpha, i.e. transparent
+                Native.GetClientRect(hwnd, out var r);
+                Native.FillRect(wp, r, Native.GetStockObject(BlackBrush));
+                return 1;
+            case Native.WM_DISPLAYCHANGE or Native.WM_DPICHANGED or Native.WM_SETTINGCHANGE:
+                DispatcherQueue.TryEnqueue(Place);
+                break;
+        }
+        Message?.Invoke(hwnd, msg, wp, lp);
+        return Native.DefSubclassProc(hwnd, msg, wp, lp);
+    }
+
+    public void ShowIsland()
+    {
+        Place();
+        AppWindow.Show(false);
+        Place(); // now that XAML is live, correct for the target screen's scale
+    }
+
+    void Place()
+    {
+        _monitor = Monitors.Find(Settings.Current.Monitor);
+        Native.GetDpiForMonitor(_monitor, 0, out uint dpi, out _);
+        _scale = dpi / 96.0;
+        var work = Monitors.Info(_monitor).Work;
+        int w = Px(CanvasW), h = Px(CanvasH);
+        int x = work.Left + (work.Right - work.Left - w) / 2, y = work.Top + Px(Settings.Current.TopGap);
+        Native.GetWindowRect(_hwnd, out var now);
+        if (now.Left != x || now.Top != y || now.Right - now.Left != w || now.Bottom - now.Top != h)
+            Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, x, y, w, h, Native.SWP_NOACTIVATE | Native.SWP_FRAMECHANGED);
+        SetRegion(Shape(_view ?? View.Clock));
+    }
+
+    int Px(double dip) => (int)Math.Round(dip * _scale);
+
+    void SetRegion((double W, double H, double R) s)
+    {
+        // Two spare pixels so the soft edge of the shape is not cut off.
+        double left = (CanvasW - s.W) / 2;
+        Native.SetWindowRgn(_hwnd, Native.CreateRectRgn(Px(left) - 2, 0, Px(left + s.W) + 2, Px(s.H) + 2), false);
+    }
+
+    bool CursorInside()
+    {
+        if (_view is not { } view) return false;
+        var s = Shape(view);
+        Native.GetCursorPos(out var p);
+        Native.GetWindowRect(_hwnd, out var w);
+        double x = (p.X - w.Left) / _scale - (CanvasW - s.W) / 2, y = (p.Y - w.Top) / _scale;
+        return x >= -2 && x <= s.W + 2 && y >= -2 && y <= s.H + 2;
+    }
+
+    // ---- State ------------------------------------------------------------------------------------------
+
+    static (double W, double H, double R) Shape(View v) => v switch
+    {
+        View.Clock => (92, 34, 17),
+        View.Media => (236, 34, 17),
+        View.ClockOpen => (300, 92, 34),
+        View.MediaOpen => (380, 164, 36),
+        _ => (380, 84, 32),
+    };
+
+    View Wanted()
+    {
+        if (_note is not null) return View.Notification;
+        if (_hover) return _media.HasMedia ? View.MediaOpen : View.ClockOpen;
+        bool stale = !_media.Playing && DateTime.UtcNow - _media.PausedAt > PausedMediaTime;
+        return _media.HasMedia && !stale ? View.Media : View.Clock;
+    }
+
+    void Refresh()
+    {
+        if (!_ready) return;
+        var next = Wanted();
+        if (next == _view) return;
+        var last = _view;
+        _view = next;
+        if (next == View.MediaOpen) UpdateProgress();
+
+        var to = Shape(next);
+        var from = Shape(last ?? next);
+        // While moving, the region has to cover both shapes plus the spring's overshoot.
+        SetRegion((Math.Min(CanvasW, Math.Max(to.W, from.W) + 40), Math.Min(CanvasH, Math.Max(to.H, from.H) + 24), 0));
+        _settle.Stop();
+        _settle.Start();
+
+        bool growing = last is null || to.W * to.H >= from.W * from.H;
+        MoveShape(to, growing, last is null);
+        MoveMediaParts(next, growing, last is null);
+        Fade(ClockCompact, next == View.Clock);
+        Fade(MediaCompact, next == View.Media);
+        Fade(ClockExpanded, next == View.ClockOpen);
+        Fade(MediaExpanded, next == View.MediaOpen);
+        Fade(NotificationView, next == View.Notification);
+        UpdateBars();
+    }
+
+    void OnHoverTick()
+    {
+        if (CursorInside())
+        {
+            _outside = 0;
+            if (!_hover) { _hover = true; Refresh(); }
+        }
+        else if (++_outside >= 2)
+        {
+            _hoverTimer.Stop();
+            if (_hover) { _hover = false; Refresh(); }
+        }
+    }
+
+    void OnTick()
+    {
+        UpdateClock();
+        CheckForeground();
+        if (_hidden) return;
+        if (_view == View.MediaOpen) UpdateProgress();
+        if (_note is not null && !_hover && DateTime.UtcNow > _noteUntil) { _note = null; NextNotification(); }
+        Refresh();
+    }
+
+    void CheckForeground()
+    {
+        var fg = Native.GetForegroundWindow();
+        bool full = Settings.Current.HideInFullscreen && Monitors.IsFullscreen(fg, _monitor);
+        if (full != _hidden)
+        {
+            _hidden = full;
+            if (full) { _hover = false; _hoverTimer.Stop(); _note = null; _queue.Clear(); Refresh(); }
+            UpdateBars();
+            Native.ShowWindow(_hwnd, full ? Native.SW_HIDE : Native.SW_SHOWNOACTIVATE);
+        }
+        if (fg != _lastForeground && fg != _hwnd && !full)
+        {
+            // Another always-on-top window may have been raised over the island.
+            _lastForeground = fg;
+            Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+        }
+    }
+
+    void OnSettingsChanged()
+    {
+        ApplyText();
+        UpdateClock(true);
+        Place();
+        UpdateBars();
+        if (Settings.Current.ShowNotifications) _notifications.Start(); else _notifications.Stop();
+    }
+
+    // ---- Motion -----------------------------------------------------------------------------------------
+
+    void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(Root);
+        _compositor = visual.Compositor;
+        _shape = _compositor.CreateRoundedRectangleGeometry(); // one geometry drives both the clip and the outline
+        visual.Clip = _compositor.CreateGeometricClip(_shape);
+
+        var line = _compositor.CreateSpriteShape(_shape);
+        line.StrokeBrush = _compositor.CreateColorBrush(Windows.UI.Color.FromArgb(38, 255, 255, 255));
+        line.StrokeThickness = 1.5f;
+        var shape = _compositor.CreateShapeVisual();
+        shape.Size = new Vector2((float)CanvasW, (float)CanvasH);
+        shape.Shapes.Add(line);
+        ElementCompositionPreview.SetElementChildVisual(OutlineHost, shape);
+
+        foreach (var layer in new FrameworkElement[] { ClockCompact, MediaCompact, ClockExpanded, MediaExpanded, NotificationView, Cover, Bars })
+        {
+            ElementCompositionPreview.SetIsTranslationEnabled(layer, true);
+            var v = ElementCompositionPreview.GetElementVisual(layer);
+            v.Opacity = 0;
+            layer.IsHitTestVisible = false;
+        }
+        UpdateClock(true);
+        _ready = true;
+        Refresh();
+        _tick.Start();
+        _ = StartServicesAsync();
+    }
+
+    async Task StartServicesAsync()
+    {
+        try { await _media.StartAsync(); } catch (Exception e) { Log.Write(e); }
+        if (!Settings.Current.ShowNotifications) return;
+        if (!NotificationService.Allowed) await NotificationService.RequestAsync();
+        _notifications.Start();
+    }
+
+    // Opening is lively, closing is calmer: bounce on the way in would look like a mistake.
+    const float OpenDamping = 0.68f, CloseDamping = 0.86f;
+    static readonly TimeSpan OpenPeriod = TimeSpan.FromMilliseconds(62), ClosePeriod = TimeSpan.FromMilliseconds(56);
+
+    void Spring(CompositionObject target, string property, Vector2 value, bool open)
+    {
+        var a = _compositor.CreateSpringVector2Animation();
+        a.FinalValue = value;
+        a.DampingRatio = open ? OpenDamping : CloseDamping;
+        a.Period = open ? OpenPeriod : ClosePeriod;
+        target.StartAnimation(property, a);
+    }
+
+    void Spring(CompositionObject target, string property, Vector3 value, bool open)
+    {
+        var a = _compositor.CreateSpringVector3Animation();
+        a.FinalValue = value;
+        a.DampingRatio = open ? OpenDamping : CloseDamping;
+        a.Period = open ? OpenPeriod : ClosePeriod;
+        target.StartAnimation(property, a);
+    }
+
+    void MoveShape((double W, double H, double R) s, bool open, bool instant)
+    {
+        var offset = new Vector2((float)(CanvasW - s.W) / 2, 0);
+        var size = new Vector2((float)s.W, (float)s.H);
+        var radius = new Vector2((float)s.R);
+        if (instant || !_animate)
+        {
+            (_shape.Offset, _shape.Size, _shape.CornerRadius) = (offset, size, radius);
+            return;
+        }
+        Spring(_shape, "Offset", offset, open);
+        Spring(_shape, "Size", size, open);
+        Spring(_shape, "CornerRadius", radius, open);
+    }
+
+    /// <summary>Cover and sound bars fly between their resting and open places.</summary>
+    void MoveMediaParts(View view, bool open, bool instant)
+    {
+        bool visible = view is View.Media or View.MediaOpen;
+        Fade(Cover, visible, false);
+        Fade(Bars, visible, false);
+        if (!visible) return;
+        var s = Shape(view);
+        float left = (float)(CanvasW - s.W) / 2;
+        bool big = view == View.MediaOpen;
+        Move(Cover, big ? new(left + 20, 18, 0) : new(left + 6, 5, 0), big ? 1f : 24f / 60f);
+        Move(Bars, big ? new(left + (float)s.W - 48, 39, 0) : new(left + (float)s.W - 34, 8, 0), 1f);
+
+        void Move(UIElement e, Vector3 to, float scale)
+        {
+            var v = ElementCompositionPreview.GetElementVisual(e);
+            if (instant || !_animate)
+            {
+                v.Properties.InsertVector3("Translation", to);
+                v.Scale = new Vector3(scale, scale, 1);
+                return;
+            }
+            Spring(v, "Translation", to, open);
+            Spring(v, "Scale", new Vector3(scale, scale, 1), open);
+        }
+    }
+
+    void Fade(FrameworkElement e, bool show, bool rise = true)
+    {
+        var v = ElementCompositionPreview.GetElementVisual(e);
+        bool interactive = show && e != Cover && e != Bars;
+        if (e.IsHitTestVisible == interactive && rise && !show) return; // already gone
+        e.IsHitTestVisible = interactive;
+        if (!_animate) { v.Opacity = show ? 1 : 0; return; }
+
+        var a = _compositor.CreateScalarKeyFrameAnimation();
+        a.InsertKeyFrame(1, show ? 1 : 0);
+        a.Duration = TimeSpan.FromMilliseconds(show ? 220 : 90);
+        if (show) { a.DelayTime = TimeSpan.FromMilliseconds(rise ? 70 : 0); }
+        v.StartAnimation("Opacity", a);
+        if (!rise || !show) return;
+        v.CenterPoint = new Vector3((float)e.ActualWidth / 2, 0, 0);
+        v.Scale = new Vector3(0.9f, 0.9f, 1);
+        Spring(v, "Scale", Vector3.One, true);
+    }
+
+    // ---- Sound bars -------------------------------------------------------------------------------------
+
+    void BuildBars()
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            var bar = new Rectangle { Width = 2.5, Height = 18, RadiusX = 1.25, RadiusY = 1.25, Fill = new SolidColorBrush(MediaService.DefaultAccent) };
+            _bars.Add(bar);
+            Bars.Children.Add(bar);
+            var v = ElementCompositionPreview.GetElementVisual(bar);
+            v.CenterPoint = new Vector3(1.25f, 9, 0);
+            v.Scale = new Vector3(1, 0.2f, 1);
+        }
+    }
+
+    void UpdateBars()
+    {
+        if (!_ready) return;
+        // Endless animations keep the GPU awake, so they only run while somebody can see them.
+        bool move = _animate && Settings.Current.Equalizer && _media.Playing && !_hidden && (_view is View.Media or View.MediaOpen);
+        if (move == _barsMoving) return;
+        _barsMoving = move;
+        float[][] heights = [[.35f, .8f, .45f, 1f, .3f], [.7f, .3f, 1f, .5f, .85f], [1f, .55f, .8f, .35f, .7f], [.5f, .95f, .35f, .75f, .45f], [.3f, .6f, .9f, .4f, .65f]];
+        for (int i = 0; i < _bars.Count; i++)
+        {
+            var v = ElementCompositionPreview.GetElementVisual(_bars[i]);
+            var a = _compositor.CreateScalarKeyFrameAnimation();
+            if (move)
+            {
+                var h = heights[i];
+                for (int k = 0; k < h.Length; k++) a.InsertKeyFrame((float)k / h.Length, h[k]);
+                a.InsertKeyFrame(1, h[0]);
+                a.Duration = TimeSpan.FromMilliseconds(1500 + i * 130);
+                a.IterationBehavior = AnimationIterationBehavior.Forever;
+            }
+            else
+            {
+                a.InsertKeyFrame(1, 0.2f);
+                a.Duration = TimeSpan.FromMilliseconds(250);
+            }
+            v.StartAnimation("Scale.Y", a);
+        }
+    }
+
+    // ---- Content ----------------------------------------------------------------------------------------
+
+    void ApplyText()
+    {
+        void Name(DependencyObject o, string s) { AutomationProperties.SetName(o, s); }
+        Name(SettingsButton, Text.Settings_);
+        Name(PreviousButton, Text.Previous);
+        Name(NextButton, Text.Next);
+        Name(PlayButton, Text.PlayPause);
+    }
+
+    int _minute = -1;
+    void UpdateClock(bool force = false)
+    {
+        var now = DateTime.Now;
+        if (now.Minute == _minute && !force) return;
+        _minute = now.Minute;
+        ClockSmall.Text = ClockBig.Text = now.ToString("t", System.Globalization.CultureInfo.CurrentCulture);
+        DateText.Text = now.ToString(Text.Culture.Name == "tr-TR" ? "d MMMM dddd" : "dddd, MMMM d", Text.Culture);
+    }
+
+    async void OnTrackChanged()
+    {
+        TitleText.Text = TitleSmall.Text = _media.Title.Length > 0 ? _media.Title : Text.UnknownTitle;
+        ArtistText.Text = _media.Artist;
+        foreach (var bar in _bars) ((SolidColorBrush)bar.Fill).Color = _media.Accent;
+        Refresh();
+        UpdateBars();
+        UpdateProgress();
+        var cover = _media.Cover;
+        CoverFallback.Visibility = cover is null ? Visibility.Visible : Visibility.Collapsed;
+        if (cover is null) { CoverImage.ImageSource = null; return; }
+        try
+        {
+            var image = new BitmapImage { DecodePixelWidth = Px(60) };
+            await image.SetSourceAsync(cover.CloneStream());
+            if (cover == _media.Cover) CoverImage.ImageSource = image;
+        }
+        catch (Exception e) { Log.Write(e); CoverFallback.Visibility = Visibility.Visible; }
+    }
+
+    void OnPlaybackChanged()
+    {
+        PlayIcon.Glyph = _media.Playing ? "\uF8AE" : "\uF5B0";
+        NextButton.IsEnabled = _media.CanNext;
+        PreviousButton.IsEnabled = _media.CanPrevious;
+        UpdateProgress();
+        Refresh();
+        UpdateBars();
+    }
+
+    void UpdateProgress()
+    {
+        var (position, total) = (_media.Position, _media.Duration);
+        bool known = total > TimeSpan.Zero;
+        Timeline.Opacity = known ? 1 : 0.35;
+        Elapsed.Text = known ? Format(position) : "–:––";
+        Remaining.Text = known ? "-" + Format(total - position) : "–:––";
+        Progress.Width = known ? Math.Max(0, SeekBar.ActualWidth * (position / total)) : 0;
+        static string Format(TimeSpan t) => t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : t.ToString(@"m\:ss");
+    }
+
+    async void OnPlay(object s, RoutedEventArgs e) => await _media.ToggleAsync();
+    async void OnNext(object s, RoutedEventArgs e) => await _media.NextAsync();
+    async void OnPrevious(object s, RoutedEventArgs e) => await _media.PreviousAsync();
+    void OnSettings(object s, RoutedEventArgs e) => SettingsRequested?.Invoke();
+
+    async void OnSeek(object s, PointerRoutedEventArgs e)
+    {
+        if (!_media.CanSeek || _media.Duration <= TimeSpan.Zero || SeekBar.ActualWidth <= 0) return;
+        double part = Math.Clamp(e.GetCurrentPoint(SeekBar).Position.X / SeekBar.ActualWidth, 0, 1);
+        Progress.Width = SeekBar.ActualWidth * part;
+        await _media.SeekAsync(_media.Duration * part);
+    }
+
+    // ---- Notifications ----------------------------------------------------------------------------------
+
+    async void NextNotification()
+    {
+        if (_note is not null || !_queue.TryDequeue(out var n)) { Refresh(); return; }
+        _note = n;
+        _noteUntil = DateTime.UtcNow + NotificationTime;
+        NoteApp.Text = n.App;
+        NoteApp.Visibility = n.App.Length > 0 && n.App != n.Title ? Visibility.Visible : Visibility.Collapsed;
+        NoteTitle.Text = n.Title.Length > 0 ? n.Title : Text.NewNotification;
+        NoteBody.Text = n.Body;
+        NoteBody.Visibility = n.Body.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        NoteIcon.Source = null;
+        NoteFallback.Visibility = Visibility.Visible;
+        Refresh();
+        if (n.Icon is null) return;
+        try
+        {
+            var image = new BitmapImage();
+            await image.SetSourceAsync(n.Icon);
+            if (_note != n) return;
+            NoteIcon.Source = image;
+            NoteFallback.Visibility = Visibility.Collapsed;
+        }
+        catch (Exception e) { Log.Write(e); }
+    }
+
+    void OnNotificationTapped(object s, TappedRoutedEventArgs e)
+    {
+        if (_note is not { } n) return;
+        _note = null;
+        if (!string.IsNullOrEmpty(n.AppId))
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"shell:AppsFolder\\{n.AppId}\"") { UseShellExecute = false }); }
+            catch (Exception ex) { Log.Write(ex); }
+        NextNotification();
+    }
+}

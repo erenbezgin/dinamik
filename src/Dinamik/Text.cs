@@ -1,0 +1,41 @@
+using System.Globalization;
+
+namespace Dinamik;
+
+/// <summary>Turkish and English UI text.</summary>
+static class Text
+{
+    static bool Turkish => (Settings.Current.Language is { Length: > 0 } l ? l : CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) == "tr";
+    static string T(string tr, string en) => Turkish ? tr : en;
+
+    public static CultureInfo Culture => CultureInfo.GetCultureInfo(Turkish ? "tr-TR" : "en-US");
+
+    public static string Settings_ => T("Ayarlar", "Settings");
+    public static string Exit => T("Çıkış", "Exit");
+    public static string Previous => T("Önceki", "Previous");
+    public static string Next => T("Sonraki", "Next");
+    public static string PlayPause => T("Oynat / Duraklat", "Play / Pause");
+    public static string UnknownTitle => T("Bilinmeyen parça", "Unknown track");
+    public static string NewNotification => T("Yeni bildirim", "New notification");
+    public static string NothingPlaying => T("Çalan bir şey yok", "Nothing playing");
+
+    public static string General => T("Genel", "General");
+    public static string Appearance => T("Görünüm", "Appearance");
+    public static string StartWithWindows => T("Windows ile başlat", "Start with Windows");
+    public static string StartWithWindowsHint => T("Oturum açınca ada kendiliğinden gelir.", "The island appears when you sign in.");
+    public static string Notifications => T("Bildirimleri göster", "Show notifications");
+    public static string NotificationsHint => T("Gelen Windows bildirimleri adada belirir.", "Incoming Windows notifications appear in the island.");
+    public static string NotificationsDenied => T("Windows izin vermiyor. Bildirim erişimini açmak için tıkla.", "Windows is blocking access. Click to allow notification access.");
+    public static string Fullscreen => T("Tam ekranda gizle", "Hide in full screen");
+    public static string FullscreenHint => T("Oyun ve videolarda ada yoldan çekilir.", "The island gets out of the way in games and videos.");
+    public static string Screen => T("Ekran", "Screen");
+    public static string ScreenHint => T("Adanın duracağı ekran.", "Where the island lives.");
+    public static string PrimaryScreen => T("Ana ekran", "Primary screen");
+    public static string TopGap => T("Üst boşluk", "Top gap");
+    public static string TopGapHint => T("Ekranın üst kenarına uzaklık.", "Distance from the top edge of the screen.");
+    public static string Equalizer => T("Ses çubukları", "Sound bars");
+    public static string EqualizerHint => T("Müzik çalarken hareket eder. Kapatmak pil tasarrufu sağlar.", "They move while music plays. Turn off to save battery.");
+    public static string Language => T("Dil", "Language");
+    public static string LanguageHint => T("Adanın ve ayarların dili.", "Used by the island and settings.");
+    public static string SystemLanguage => T("Windows dili", "Windows language");
+}
