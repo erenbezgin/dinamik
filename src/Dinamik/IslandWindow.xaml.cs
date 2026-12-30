@@ -24,6 +24,7 @@ public sealed partial class IslandWindow : Window
     enum View { Clock, Media, ClockOpen, MediaOpen, Notification }
 
     const double CanvasW = 460, CanvasH = 200;
+    const int OpenTicks = 5, CloseTicks = 2; // of 80 ms each
     static readonly TimeSpan NotificationTime = TimeSpan.FromSeconds(5), PausedMediaTime = TimeSpan.FromMinutes(2);
 
     readonly nint _hwnd;
@@ -41,6 +42,7 @@ public sealed partial class IslandWindow : Window
     View? _view;
     bool _ready, _hover, _hidden;
     int _changing;
+    bool _resting, _clickedThrough;
     double _scale = 1;
     nint _monitor, _lastForeground;
     IslandNotification? _note;
@@ -92,7 +94,7 @@ public sealed partial class IslandWindow : Window
         presenter.IsResizable = false;
 
         long ex = Native.GetWindowLong(_hwnd, Native.GWL_EXSTYLE);
-        Native.SetWindowLong(_hwnd, Native.GWL_EXSTYLE, (nint)((ex | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE) & ~Native.WS_EX_APPWINDOW));
+        Native.SetWindowLong(_hwnd, Native.GWL_EXSTYLE, (nint)((ex | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_LAYERED) & ~Native.WS_EX_APPWINDOW));
         long style = Native.GetWindowLong(_hwnd, Native.GWL_STYLE);
         Native.SetWindowLong(_hwnd, Native.GWL_STYLE, (nint)(style & ~(Native.WS_CAPTION | Native.WS_THICKFRAME)));
 
@@ -144,6 +146,7 @@ public sealed partial class IslandWindow : Window
         if (now.Left != x || now.Top != y || now.Right - now.Left != w || now.Bottom - now.Top != h)
             Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, x, y, w, h, Native.SWP_NOACTIVATE | Native.SWP_FRAMECHANGED);
         SetRegion(Shape(_view ?? View.Clock));
+        ClearSurface();
     }
 
     int Px(double dip) => (int)Math.Round(dip * _scale);
@@ -152,7 +155,8 @@ public sealed partial class IslandWindow : Window
     {
         // Two spare pixels so the soft edge of the shape is not cut off.
         double left = (CanvasW - s.W) / 2;
-        Native.SetWindowRgn(_hwnd, Native.CreateRectRgn(Px(left) - 2, 0, Px(left + s.W) + 2, Px(s.H) + 2), false);
+        int d = Px(s.R * 2); // rounded, so clicks beside the corners pass too
+        Native.SetWindowRgn(_hwnd, Native.CreateRoundRectRgn(Px(left) - 2, -2, Px(left + s.W) + 3, Px(s.H) + 3, d, d), false);
     }
 
     bool CursorInside()
@@ -191,6 +195,7 @@ public sealed partial class IslandWindow : Window
         if (next == _view) return;
         var last = _view;
         _view = next;
+        SetResting(next is View.Clock or View.Media);
         if (next == View.MediaOpen) UpdateProgress();
 
         var to = Shape(next);
@@ -212,23 +217,75 @@ public sealed partial class IslandWindow : Window
     }
 
     /// <summary>
-    /// Asks where the cursor is instead of waiting for XAML pointer events, which now and then go missing in a
-    /// window that never activates. Two looks in a row are needed, so just passing by does not open the island.
+    /// The resting island lets clicks through, so it gets no pointer events and the cursor is polled instead.
+    /// It opens only when the cursor lingers; clicking what lies underneath keeps it closed until the cursor leaves.
     /// </summary>
     void OnHoverTick()
     {
-        bool inside = CursorInside() && (_hover || CursorOverUs());
-        if (inside == _hover) { _changing = 0; return; }
-        if (++_changing < 2) return;
+        const int LeftButton = 1, RightButton = 2;
+        bool clicked = ((Native.GetAsyncKeyState(LeftButton) | Native.GetAsyncKeyState(RightButton)) & 0x8001) != 0;
+        bool inside = CursorInside();
+        if (!inside) _clickedThrough = false;
+        else if (clicked && _resting) _clickedThrough = true;
+
+        bool wanted = inside && (_hover || (!_clickedThrough && !CoveredAtCursor()));
+        if (wanted == _hover) { _changing = 0; return; }
+        if (++_changing < (wanted && _resting ? OpenTicks : CloseTicks)) return;
         _changing = 0;
-        _hover = inside;
+        _hover = wanted;
         Refresh();
     }
 
-    bool CursorOverUs()
+    /// <summary>True when another window, such as an open menu, lies over the island at the cursor.</summary>
+    bool CoveredAtCursor()
     {
+        const uint Above = 3;
+        const int Cloaked = 14;
         Native.GetCursorPos(out var p);
-        return Native.GetAncestor(Native.WindowFromPoint(p), 2) == _hwnd;
+        for (nint w = Native.GetWindow(_hwnd, Above); w != 0; w = Native.GetWindow(w, Above))
+        {
+            if (!Native.IsWindowVisible(w) || (Native.GetWindowLong(w, Native.GWL_EXSTYLE) & Native.WS_EX_TRANSPARENT) != 0) continue;
+            if (Native.DwmGetWindowAttribute(w, Cloaked, out int cloaked, 4) == 0 && cloaked != 0) continue;
+            Native.GetWindowRect(w, out var r);
+            if (p.X >= r.Left && p.X < r.Right && p.Y >= r.Top && p.Y < r.Bottom) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Resting, the island is only a picture and clicks land on the window below it.</summary>
+    void SetResting(bool resting)
+    {
+        if (resting == _resting) return;
+        _resting = resting;
+        long ex = Native.GetWindowLong(_hwnd, Native.GWL_EXSTYLE);
+        ex = resting ? ex | Native.WS_EX_TRANSPARENT : ex & ~Native.WS_EX_TRANSPARENT;
+        Native.SetWindowLong(_hwnd, Native.GWL_EXSTYLE, (nint)ex);
+    }
+
+    /// <summary>
+    /// Clicks only reach other programs through a layered window, and such a window shows its GDI surface behind
+    /// the composed content, white by default. Hand it one with an alpha of 1 in 255: invisible, but unlike
+    /// a fully transparent one it still receives clicks while the island is open.
+    /// </summary>
+    void ClearSurface()
+    {
+        Native.GetWindowRect(_hwnd, out var r);
+        var size = new Native.POINT { X = r.Right - r.Left, Y = r.Bottom - r.Top };
+        var origin = new Native.POINT();
+        nint dc = Native.CreateCompatibleDC(0);
+        var header = new Native.BITMAPINFOHEADER { Size = 40, Width = size.X, Height = size.Y, Planes = 1, BitCount = 32 };
+        nint bitmap = Native.CreateDIBSection(dc, header, 0, out nint bits, 0, 0);
+        var pixels = new int[size.X * size.Y];
+        Array.Fill(pixels, 0x01000000);
+        System.Runtime.InteropServices.Marshal.Copy(pixels, 0, bits, pixels.Length);
+        nint old = Native.SelectObject(dc, bitmap);
+        const uint PerPixelAlpha = 2;
+        const int SourceAlpha = 0x01FF0000; // AC_SRC_ALPHA, constant alpha 255
+        if (!Native.UpdateLayeredWindow(_hwnd, 0, 0, size, dc, origin, 0, SourceAlpha, PerPixelAlpha))
+            Log.Write(new System.ComponentModel.Win32Exception());
+        Native.SelectObject(dc, old);
+        Native.DeleteObject(bitmap);
+        Native.DeleteDC(dc);
     }
 
     void OnTick()

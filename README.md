@@ -8,7 +8,7 @@
 - **Rests as a small clock** at the top centre of your screen, and opens when you point at it.
 - **Music:** cover, title, seek bar, previous, play/pause and next, for any player that shows up in Windows' own media controls.
 - **Notifications** appear in the island. Click one to open its app.
-- **Stays out of the way:** never takes focus, never shows in the taskbar or Alt+Tab, lets clicks through around it, and hides in full screen games and videos.
+- **Stays out of the way:** never takes focus, never shows in the taskbar or Alt+Tab, lets clicks through while it is closed, and hides in full screen games and videos.
 - **Settings:** start with Windows, choice of screen, top gap, sound bars, English and Turkish. Right-click the island or use the tray icon.
 
 ## Install

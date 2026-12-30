@@ -8,7 +8,8 @@ static class Native
 {
     public const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
     public const long WS_CAPTION = 0x00C00000, WS_THICKFRAME = 0x00040000, WS_POPUP = 0x80000000;
-    public const long WS_EX_TOPMOST = 0x8, WS_EX_TOOLWINDOW = 0x80, WS_EX_APPWINDOW = 0x40000, WS_EX_NOACTIVATE = 0x08000000;
+    public const long WS_EX_TOPMOST = 0x8, WS_EX_TOOLWINDOW = 0x80, WS_EX_APPWINDOW = 0x40000, WS_EX_NOACTIVATE = 0x08000000,
+        WS_EX_LAYERED = 0x80000, WS_EX_TRANSPARENT = 0x20;
     public const uint SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOACTIVATE = 0x10, SWP_FRAMECHANGED = 0x20;
     public const int SW_HIDE = 0, SW_SHOWNOACTIVATE = 4;
     public static readonly nint HWND_TOPMOST = -1;
@@ -55,8 +56,21 @@ static class Native
     [DllImport("user32")] public static extern bool GetWindowRect(nint hwnd, out RECT rect);
     [DllImport("user32")] public static extern bool GetClientRect(nint hwnd, out RECT rect);
     [DllImport("user32")] public static extern bool GetCursorPos(out POINT point);
-    [DllImport("user32")] public static extern nint WindowFromPoint(POINT point);
-    [DllImport("user32")] public static extern nint GetAncestor(nint hwnd, uint flags);
+    [DllImport("user32")] public static extern nint GetWindow(nint hwnd, uint relation);
+    [DllImport("user32")] public static extern bool IsWindowVisible(nint hwnd);
+    [DllImport("user32")] public static extern short GetAsyncKeyState(int key);
+    [StructLayout(LayoutKind.Sequential)]
+    public struct BITMAPINFOHEADER
+    {
+        public int Size, Width, Height; public short Planes, BitCount;
+        public int Compression, ImageSize, XPels, YPels, ColorsUsed, ColorsImportant, FirstColor;
+    }
+
+    [DllImport("user32", SetLastError = true)] public static extern bool UpdateLayeredWindow(nint hwnd, nint screen, nint position, in POINT size, nint source, in POINT origin, uint key, in int blend, uint flags);
+    [DllImport("gdi32")] public static extern nint CreateCompatibleDC(nint dc);
+    [DllImport("gdi32")] public static extern bool DeleteDC(nint dc);
+    [DllImport("gdi32")] public static extern nint CreateDIBSection(nint dc, in BITMAPINFOHEADER info, uint usage, out nint bits, nint section, uint offset);
+    [DllImport("gdi32")] public static extern nint SelectObject(nint dc, nint obj);
     [DllImport("user32")] public static extern nint GetForegroundWindow();
     [DllImport("user32")] public static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32")] public static extern bool IsZoomed(nint hwnd);
@@ -68,6 +82,7 @@ static class Native
     [DllImport("shcore")] public static extern int GetDpiForMonitor(nint monitor, int type, out uint x, out uint y);
 
     [DllImport("gdi32")] public static extern nint CreateRectRgn(int l, int t, int r, int b);
+    [DllImport("gdi32")] public static extern nint CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
     [DllImport("gdi32")] public static extern nint GetStockObject(int index);
     [DllImport("gdi32")] public static extern bool DeleteObject(nint obj);
 

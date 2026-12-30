@@ -8,7 +8,7 @@
 - Ekranın üst ortasında **küçük bir saat** olarak durur, üstüne gelince açılır.
 - **Müzik:** kapak, şarkı adı, ilerleme çubuğu, önceki, oynat/duraklat ve sonraki. Windows'un medya denetimlerinde görünen her çalarla çalışır.
 - **Bildirimler** adada belirir. Tıklayınca ilgili uygulama açılır.
-- **Yoldan çekilir:** odağı çalmaz, görev çubuğunda ve Alt+Tab'da görünmez, çevresindeki tıklamaları engellemez, tam ekran oyun ve videolarda gizlenir.
+- **Yoldan çekilir:** odağı çalmaz, görev çubuğunda ve Alt+Tab'da görünmez, kapalıyken tıklamaları alttaki pencereye geçirir, tam ekran oyun ve videolarda gizlenir.
 - **Ayarlar:** Windows ile başlatma, ekran seçimi, üst boşluk, ses çubukları, Türkçe ve İngilizce. Adaya sağ tıkla ya da tepsi simgesini kullan.
 
 ## Kurulum
