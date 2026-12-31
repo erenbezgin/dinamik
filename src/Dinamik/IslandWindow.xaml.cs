@@ -40,6 +40,7 @@ public sealed partial class IslandWindow : Window
     readonly DownloadService _downloads;
     readonly SensorService _sensors;
     readonly LevelService _levels;
+    readonly PowerService _power;
     readonly (View View, FrameworkElement Layer)[] _layers;
     readonly Tray _tray = new();
     readonly List<(IIslandPage Page, Button Tab)> _pages = [];
@@ -95,7 +96,11 @@ public sealed partial class IslandWindow : Window
         _trayPage = new TrayPage(_tray, _clipboard, _hwnd);
         _sensors = new SensorService(DispatcherQueue);
         _layers = [(View.Clock, ClockCompact), (View.Media, MediaCompact), (View.TimerSmall, TimerCompact), (View.DownloadSmall, DownloadCompact), (View.Level, LevelCompact), (View.ClockOpen, ClockExpanded), (View.MediaOpen, MediaExpanded), (View.Notification, NotificationView)];
-        foreach (var page in new IIslandPage[] { _trayPage, clipboardPage, _timerPage, calendarPage, _downloadsPage }) AddPage(page);
+        _power = new PowerService(DispatcherQueue);
+        _power.PluggedChanged += () => ShowPower(_power.Plugged ? Text.PluggedIn : Text.Unplugged, _power.Plugged ? "\uE83E" : "\uE83F");
+        _power.Low += () => ShowPower(Text.BatteryLow, "\uE850");
+        _power.GadgetConnected += g => { if (!_hidden) Post(new(Text.Connected, g.Name, g.Battery is { } b ? $"{Text.Battery}: {(b / 100.0).ToString("P0", Text.Culture)}" : "", null, null) { Glyph = "\uE702", Time = SensorTime }); };
+        foreach (var page in new IIslandPage[] { _trayPage, clipboardPage, _timerPage, calendarPage, new SystemPage(_power), _downloadsPage }) AddPage(page);
         _proc = WndProc;
         ConfigureWindow();
         BuildBars();
@@ -463,6 +468,7 @@ public sealed partial class IslandWindow : Window
     {
         UpdateClock();
         CheckForeground();
+        if (Settings.Current.System) _power.Check();
         if (_hidden) return;
         if (_view == View.MediaOpen) UpdateProgress();
         if (_note is not null && !_hover && DateTime.UtcNow > _noteUntil) { _note = null; NextNotification(); }
@@ -501,6 +507,7 @@ public sealed partial class IslandWindow : Window
         _downloads.Enable(Settings.Current.Downloads);
         _sensors.Enable(Settings.Current.Sensors);
         _levels.Enable(Settings.Current.Levels);
+        _power.Enable(Settings.Current.System);
         if (Settings.Current.ShowNotifications) _notifications.Start(); else _notifications.Stop();
         WindowsBanners.Sync();
     }
@@ -544,6 +551,7 @@ public sealed partial class IslandWindow : Window
         _downloads.Enable(Settings.Current.Downloads);
         _sensors.Enable(Settings.Current.Sensors);
         _levels.Enable(Settings.Current.Levels);
+        _power.Enable(Settings.Current.System);
         _tick.Start();
         _hoverTimer.Start();
 #if DEBUG
@@ -792,6 +800,13 @@ public sealed partial class IslandWindow : Window
         double part = Math.Clamp(e.GetCurrentPoint(SeekBar).Position.X / SeekBar.ActualWidth, 0, 1);
         Progress.Width = SeekBar.ActualWidth * part;
         await _media.SeekAsync(_media.Duration * part);
+    }
+
+    void ShowPower(string what, string glyph)
+    {
+        if (_hidden) return;
+        string body = !_power.Plugged && _power.Left is { } left ? Text.TimeLeft(left) : "";
+        Post(new(what, $"{Text.Battery} {(_power.Percent!.Value / 100.0).ToString("P0", Text.Culture)}", body, null, null) { Glyph = glyph, Time = SensorTime });
     }
 
     void ShowLevel(Level level, int value, bool muted)

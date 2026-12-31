@@ -78,6 +78,22 @@ static class Text
     public static string Missing => T("Bulunamadı", "Not found");
     public static string Share => T("Paylaş", "Share");
 
+    public static string System => T("Sistem", "System");
+    public static string SystemHint => T("Ses, işlemci, bellek ve pil. Şarj ve Bluetooth bağlantısını da haber verir.", "Volume, processor, memory and battery. Also tells about charging and Bluetooth connections.");
+    public static string Processor => T("İşlemci", "Processor");
+    public static string Graphics => T("Ekran kartı", "Graphics");
+    public static string Memory => T("Bellek", "Memory");
+    public static string Volume => T("Ses düzeyi", "Volume");
+    public static string Mute => T("Sesi kapat / aç", "Mute / unmute");
+    public static string Second => T("sn", "s");
+    public static string Battery => T("Pil", "Battery");
+    public static string BatteryLow => T("Pil azaldı", "Battery is low");
+    public static string PluggedIn => T("Prize takılı", "Plugged in");
+    public static string Unplugged => T("Pille çalışıyor", "On battery");
+    public static string Charged => T("Doldu", "Charged");
+    public static string Connected => T("Bağlandı", "Connected");
+    public static string TimeLeft(TimeSpan t) => T($"{(int)t.TotalHours} sa {t.Minutes} dk kaldı", $"{(int)t.TotalHours} h {t.Minutes} min left");
+
     public static string Pages => T("Sayfalar", "Pages");
     public static string ClipboardHint => T("Kopyaladıklarını adada tutar. Diske yazılmaz, Dinamik kapanınca silinir.", "Keeps what you copy in the island. Never saved to disk, gone when Dinamik closes.");
     public static string TimerHint => T("Geri sayım adada görünür, süre dolunca ses çalar.", "The countdown shows in the island and rings when it ends.");

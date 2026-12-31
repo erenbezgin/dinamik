@@ -16,6 +16,7 @@
 - **İndirmeler:** ne kadarı indi, ne hızda iniyor, bitince haber. Chrome, Edge, Firefox, Opera ve Chromium tabanlı diğer tarayıcılarla çalışır.
 - **Kamera ve mikrofon:** birini kullanmaya başlayan uygulamanın adını söyler, kullanım sürdükçe adada yeşil ya da turuncu nokta yanar.
 - **Ses ve parlaklık:** tuşla, fareyle ya da başka bir programla değiştiğinde düzeyi gösterir.
+- **Sistem:** ses çubuğu, işlemci, ekran kartı, bellek ve ağ; bilgisayarın ve Bluetooth cihazlarının pili. Pil azalınca, şarj takılıp çıkınca ve cihaz bağlanınca haber verir.
 - **Yoldan çekilir:** odağı çalmaz, görev çubuğunda ve Alt+Tab'da görünmez, kapalıyken tıklamaları alttaki pencereye geçirir, tam ekran oyun ve videolarda gizlenir.
 - **Ayarlar:** Windows ile başlatma, ekran seçimi, üst boşluk, ses çubukları, Türkçe ve İngilizce. Adaya sağ tıkla ya da tepsi simgesini kullan.
 

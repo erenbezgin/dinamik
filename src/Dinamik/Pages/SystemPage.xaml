@@ -1,0 +1,17 @@
+<UserControl x:Class="Dinamik.Pages.SystemPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid Padding="22,4,22,16" ColumnSpacing="24">
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <StackPanel x:Name="Meters" Spacing="9"/>
+    <Grid Grid.Column="1" RowSpacing="8">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+      <Grid x:Name="Sound" ColumnSpacing="8" Height="32">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <Button x:Name="MuteButton" Width="32" Height="32" Padding="0" CornerRadius="16" Background="Transparent" BorderThickness="0" IsTabStop="False" Click="OnMute"><FontIcon x:Name="SoundIcon" Glyph="&#xE995;" FontSize="15"/></Button>
+        <Slider x:Name="SoundSlider" Grid.Column="1" Minimum="0" Maximum="100" VerticalAlignment="Center" IsTabStop="False" IsThumbToolTipEnabled="False" ValueChanged="OnVolume" PointerWheelChanged="OnWheel"/>
+      </Grid>
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Hidden"><StackPanel x:Name="Devices" Spacing="6"/></ScrollViewer>
+    </Grid>
+  </Grid>
+</UserControl>

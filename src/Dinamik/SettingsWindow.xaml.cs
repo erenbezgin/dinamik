@@ -70,6 +70,7 @@ public sealed partial class SettingsWindow : Window
         _calendarStatus = null;
         if (s.Calendar) CalendarLinkRow();
         Row("\uE896", Text.Downloads, Text.DownloadsHint, Toggle(s.Downloads, on => Settings.Update(x => x.Downloads = on)));
+        Row("\uE9D9", Text.System, Text.SystemHint, Toggle(s.System, on => Settings.Update(x => x.System = on)));
         Row("\uE722", Text.Sensors, Text.SensorsHint, Toggle(s.Sensors, on => Settings.Update(x => x.Sensors = on)));
         Row("\uE767", Text.Levels, Text.LevelsHint, Toggle(s.Levels, on => Settings.Update(x => x.Levels = on)));
 

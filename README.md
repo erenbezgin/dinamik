@@ -16,6 +16,7 @@
 - **Downloads:** how much has arrived and how fast, and a notice when a file is done. Works with Chrome, Edge, Firefox, Opera and other browsers built on Chromium.
 - **Camera and microphone:** names the app that starts using one, and keeps a green or orange dot in the island while it does.
 - **Volume and brightness:** shows the level when it changes, whether by key, mouse or another program.
+- **System:** volume slider, processor, graphics, memory and network, plus the charge of the computer and its Bluetooth devices. Tells you when the battery gets low, the charger goes in or out, or a device connects.
 - **Stays out of the way:** never takes focus, never shows in the taskbar or Alt+Tab, lets clicks through while it is closed, and hides in full screen games and videos.
 - **Settings:** start with Windows, choice of screen, top gap, sound bars, English and Turkish. Right-click the island or use the tray icon.
 

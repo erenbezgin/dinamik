@@ -16,6 +16,8 @@ sealed class Settings
     public int TimerMinutes { get; set; } = 25;
     public bool Calendar { get; set; } = true;
     public bool Downloads { get; set; } = true;
+    /// <summary>System page, battery and Bluetooth notices.</summary>
+    public bool System { get; set; } = true;
     /// <summary>Camera and microphone notice.</summary>
     public bool Sensors { get; set; } = true;
     /// <summary>Volume and brightness indicator.</summary>
