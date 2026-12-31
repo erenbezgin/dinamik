@@ -100,7 +100,9 @@ public sealed partial class IslandWindow : Window
         _power.PluggedChanged += () => ShowPower(_power.Plugged ? Text.PluggedIn : Text.Unplugged, _power.Plugged ? "\uE83E" : "\uE83F");
         _power.Low += () => ShowPower(Text.BatteryLow, "\uE850");
         _power.GadgetConnected += g => { if (!_hidden) Post(new(Text.Connected, g.Name, g.Battery is { } b ? $"{Text.Battery}: {(b / 100.0).ToString("P0", Text.Culture)}" : "", null, null) { Glyph = "\uE702", Time = SensorTime }); };
-        foreach (var page in new IIslandPage[] { _trayPage, clipboardPage, _timerPage, calendarPage, new SystemPage(_power), _downloadsPage }) AddPage(page);
+        var weatherPage = new WeatherPage(new WeatherService());
+        weatherPage.ChooseRequested += () => SettingsRequested?.Invoke();
+        foreach (var page in new IIslandPage[] { _trayPage, clipboardPage, _timerPage, calendarPage, weatherPage, new SystemPage(_power), _downloadsPage }) AddPage(page);
         _proc = WndProc;
         ConfigureWindow();
         BuildBars();

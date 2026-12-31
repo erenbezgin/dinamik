@@ -69,6 +69,8 @@ public sealed partial class SettingsWindow : Window
         Row("\uE787", Text.Calendar, Text.CalendarHint, Toggle(s.Calendar, on => { Settings.Update(x => x.Calendar = on); Build(); }));
         _calendarStatus = null;
         if (s.Calendar) CalendarLinkRow();
+        Row("\uE753", Text.Weather, Text.WeatherHint, Toggle(s.Weather, on => { Settings.Update(x => x.Weather = on); Build(); }));
+        if (s.Weather) Row("\uE707", Text.City, Text.CityHint, CityBox());
         Row("\uE896", Text.Downloads, Text.DownloadsHint, Toggle(s.Downloads, on => Settings.Update(x => x.Downloads = on)));
         Row("\uE9D9", Text.System, Text.SystemHint, Toggle(s.System, on => Settings.Update(x => x.System = on)));
         Row("\uE722", Text.Sensors, Text.SensorsHint, Toggle(s.Sensors, on => Settings.Update(x => x.Sensors = on)));
@@ -85,6 +87,31 @@ public sealed partial class SettingsWindow : Window
 
         var version = typeof(App).Assembly.GetName().Version!;
         Panel.Children.Add(new TextBlock { Text = $"Dinamik {version.ToString(3)}", FontSize = 12, Opacity = 0.6, Margin = new Thickness(2, 18, 0, 0) });
+    }
+
+    static AutoSuggestBox CityBox()
+    {
+        var box = new AutoSuggestBox { Width = 210, Text = Settings.Current.WeatherPlace?.Name.Split(',')[0] ?? "", PlaceholderText = Text.ChooseCity, DisplayMemberPath = nameof(Place.Name), TextMemberPath = nameof(Place.Name) };
+        int typed = 0;
+        box.TextChanged += async (_, e) =>
+        {
+            if (e.Reason != AutoSuggestionBoxTextChangeReason.UserInput) return;
+            int mine = ++typed;
+            string text = box.Text.Trim();
+            if (text.Length == 0) { box.ItemsSource = null; Settings.Update(x => x.WeatherPlace = null); return; }
+            await Task.Delay(350); // until typing pauses
+            if (mine != typed || text.Length < 2) return;
+            var found = await WeatherService.FindAsync(text);
+            if (mine == typed) (box.ItemsSource, box.IsSuggestionListOpen) = (found, found.Count > 0);
+        };
+        box.QuerySubmitted += (_, e) =>
+        {
+            typed++;
+            if ((e.ChosenSuggestion as Place ?? (box.ItemsSource as IReadOnlyList<Place>)?.FirstOrDefault()) is not { } place) return;
+            Settings.Update(x => x.WeatherPlace = place);
+            box.Text = place.Name.Split(',')[0];
+        };
+        return box;
     }
 
     void CalendarLinkRow()

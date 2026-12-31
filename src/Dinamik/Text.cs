@@ -78,6 +78,29 @@ static class Text
     public static string Missing => T("Bulunamadı", "Not found");
     public static string Share => T("Paylaş", "Share");
 
+    public static string Weather => T("Hava durumu", "Weather");
+    public static string WeatherHint => T("Şimdi, önümüzdeki saatler ve günler. Veri: Open-Meteo.com", "Now, the next hours and days. Data: Open-Meteo.com");
+    public static string WeatherEmpty => T("Hava durumu için şehrini seç.", "Pick your city to see its weather.");
+    public static string WeatherFailed => T("Hava durumu alınamadı. İnternet bağlantını kontrol et.", "Could not get the weather. Check your internet connection.");
+    public static string ChooseCity => T("Şehir seç", "Pick a city");
+    public static string City => T("Şehir", "City");
+    public static string CityHint => T("Yaz ve listeden seç. Konumun kendiliğinden alınmaz.", "Type and pick from the list. Your location is never read.");
+    public static string Loading => T("Yükleniyor…", "Loading…");
+    public static string WeatherDetails(string feels, string humidity, string wind) => T($"Hissedilen {feels} · Nem {humidity} · Rüzgâr {wind}", $"Feels like {feels} · Humidity {humidity} · Wind {wind}");
+    public static string WeatherName(int code) => code switch
+    {
+        0 => T("Açık", "Clear"),
+        1 or 2 => T("Parçalı bulutlu", "Partly cloudy"),
+        3 => T("Bulutlu", "Cloudy"),
+        45 or 48 => T("Sisli", "Fog"),
+        >= 51 and <= 57 => T("Çiseleme", "Drizzle"),
+        >= 61 and <= 67 => T("Yağmurlu", "Rain"),
+        >= 71 and <= 77 or 85 or 86 => T("Karlı", "Snow"),
+        >= 80 and <= 82 => T("Sağanak", "Showers"),
+        >= 95 => T("Gök gürültülü", "Thunderstorm"),
+        _ => "",
+    };
+
     public static string System => T("Sistem", "System");
     public static string SystemHint => T("Ses, işlemci, bellek ve pil. Şarj ve Bluetooth bağlantısını da haber verir.", "Volume, processor, memory and battery. Also tells about charging and Bluetooth connections.");
     public static string Processor => T("İşlemci", "Processor");

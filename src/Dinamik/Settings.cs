@@ -15,6 +15,9 @@ sealed class Settings
     /// <summary>The length last used.</summary>
     public int TimerMinutes { get; set; } = 25;
     public bool Calendar { get; set; } = true;
+    public bool Weather { get; set; } = true;
+    /// <summary>The city whose weather is shown; none until the user picks one.</summary>
+    public Place? WeatherPlace { get; set; }
     public bool Downloads { get; set; } = true;
     /// <summary>System page, battery and Bluetooth notices.</summary>
     public bool System { get; set; } = true;

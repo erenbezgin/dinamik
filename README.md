@@ -17,6 +17,7 @@
 - **Camera and microphone:** names the app that starts using one, and keeps a green or orange dot in the island while it does.
 - **Volume and brightness:** shows the level when it changes, whether by key, mouse or another program.
 - **System:** volume slider, processor, graphics, memory and network, plus the charge of the computer and its Bluetooth devices. Tells you when the battery gets low, the charger goes in or out, or a device connects.
+- **Weather:** now, the next hours and the next five days for the city you pick. Your location is never read, and nothing is asked before you pick one. Data by [Open-Meteo.com](https://open-meteo.com/).
 - **Stays out of the way:** never takes focus, never shows in the taskbar or Alt+Tab, lets clicks through while it is closed, and hides in full screen games and videos.
 - **Settings:** start with Windows, choice of screen, top gap, sound bars, English and Turkish. Right-click the island or use the tray icon.
 
