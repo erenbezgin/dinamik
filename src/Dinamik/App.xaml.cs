@@ -16,6 +16,11 @@ public partial class App : Application
 
     public App()
     {
+        if (Environment.GetCommandLineArgs().Contains("--restore-banners")) // run by the uninstaller
+        {
+            WindowsBanners.Restore();
+            Environment.Exit(0);
+        }
         InitializeComponent();
         UnhandledException += (_, e) => Log.Write(e.Exception);
     }
@@ -53,6 +58,7 @@ public partial class App : Application
 
     void Quit()
     {
+        WindowsBanners.Restore(); // without the island, Windows should show them again
         _tray?.Dispose();
         Environment.Exit(0);
     }

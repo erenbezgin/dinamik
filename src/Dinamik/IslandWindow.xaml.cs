@@ -72,7 +72,7 @@ public sealed partial class IslandWindow : Window
         Root.Loaded += OnLoaded;
         _media.TrackChanged += OnTrackChanged;
         _media.PlaybackChanged += OnPlaybackChanged;
-        _notifications.Arrived += n => { if (!_hidden && _queue.Count < 5) { _queue.Enqueue(n); NextNotification(); } };
+        _notifications.Arrived += n => { WindowsBanners.HideFor(n.AppId); if (!_hidden && _queue.Count < 5) { _queue.Enqueue(n); NextNotification(); } };
         Settings.Changed += OnSettingsChanged;
     }
 
@@ -325,6 +325,7 @@ public sealed partial class IslandWindow : Window
         Place();
         UpdateBars();
         if (Settings.Current.ShowNotifications) _notifications.Start(); else _notifications.Stop();
+        WindowsBanners.Sync();
     }
 
     // ---- Motion -----------------------------------------------------------------------------------------
@@ -362,9 +363,10 @@ public sealed partial class IslandWindow : Window
     async Task StartServicesAsync()
     {
         try { await _media.StartAsync(); } catch (Exception e) { Log.Write(e); }
-        if (!Settings.Current.ShowNotifications) return;
+        if (!Settings.Current.ShowNotifications) { WindowsBanners.Sync(); return; }
         if (!NotificationService.Allowed) await NotificationService.RequestAsync();
         _notifications.Start();
+        await Task.Run(WindowsBanners.Sync);
     }
 
     // Opening is lively, closing is calmer: bounce on the way in would look like a mistake.

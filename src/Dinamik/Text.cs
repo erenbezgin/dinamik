@@ -26,6 +26,8 @@ static class Text
     public static string Notifications => T("Bildirimleri göster", "Show notifications");
     public static string NotificationsHint => T("Gelen Windows bildirimleri adada belirir.", "Incoming Windows notifications appear in the island.");
     public static string NotificationsDenied => T("Windows izin vermiyor. Bildirim erişimini açmak için tıkla.", "Windows is blocking access. Click to allow notification access.");
+    public static string Banners => T("Windows balonlarını gizle", "Hide Windows banners");
+    public static string BannersHint => T("Bildirimler yalnızca adada belirir. Kapatınca eski ayarların geri gelir.", "Notifications appear only in the island. Turning this off restores your previous settings.");
     public static string Fullscreen => T("Tam ekranda gizle", "Hide in full screen");
     public static string FullscreenHint => T("Oyun ve videolarda ada yoldan çekilir.", "The island gets out of the way in games and videos.");
     public static string Screen => T("Ekran", "Screen");

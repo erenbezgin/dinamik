@@ -8,6 +8,7 @@
 - **Rests as a small clock** at the top centre of your screen, and opens when you point at it.
 - **Music:** cover, title, seek bar, previous, play/pause and next, for any player that shows up in Windows' own media controls.
 - **Notifications** appear in the island. Click one to open its app.
+- **No double notifications:** can hide Windows' own banners. The installer asks, settings can change it, and your previous settings come back when you turn it off, quit or uninstall.
 - **Stays out of the way:** never takes focus, never shows in the taskbar or Alt+Tab, lets clicks through while it is closed, and hides in full screen games and videos.
 - **Settings:** start with Windows, choice of screen, top gap, sound bars, English and Turkish. Right-click the island or use the tray icon.
 
@@ -36,7 +37,7 @@ Nothing leaves your computer: Dinamik makes no network requests.
 
 ## Known limits
 
-- Windows still shows its own notification banner as well.
+- With Windows' banners hidden, buttons on them, such as answering a call, are only in the notification centre or the app itself. An app's very first notification may still show a banner.
 - Not yet tested on multi-monitor or mixed-DPI setups. Reports are welcome.
 
 ## License

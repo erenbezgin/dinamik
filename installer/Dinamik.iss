@@ -10,6 +10,7 @@ AppPublisher=Dinamik
 DefaultDirName={localappdata}\Programs\Dinamik
 DisableProgramGroupPage=yes
 DisableDirPage=yes
+UsePreviousTasks=no
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -30,11 +31,14 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 tr.Startup=Windows ile başlat
 en.Startup=Start with Windows
+tr.Banners=Windows'un kendi bildirim balonlarını gizle, bildirimler yalnızca adada görünsün%n(kaldırınca eski ayarların geri gelir)
+en.Banners=Hide Windows' own notification banners, so notifications appear only in the island%n(uninstalling restores your previous settings)
 tr.Launch=Dinamik'i başlat
 en.Launch=Start Dinamik
 
 [Tasks]
 Name: "startup"; Description: "{cm:Startup}"
+Name: "banners"; Description: "{cm:Banners}"
 
 [Files]
 Source: "..\dist\app\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
@@ -44,6 +48,9 @@ Name: "{userprograms}\Dinamik"; Filename: "{app}\Dinamik.exe"
 
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Dinamik"; ValueData: """{app}\Dinamik.exe"""; Tasks: startup
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Dinamik"; Flags: deletevalue; Tasks: not startup
+Root: HKCU; Subkey: "Software\Dinamik"; ValueType: dword; ValueName: "HideWindowsBanners"; ValueData: 1; Tasks: banners
+Root: HKCU; Subkey: "Software\Dinamik"; ValueType: dword; ValueName: "HideWindowsBanners"; ValueData: 0; Tasks: not banners
 
 [Run]
 Filename: "{app}\Dinamik.exe"; Description: "{cm:Launch}"; Flags: nowait postinstall
@@ -62,11 +69,23 @@ begin
   Result := '';
 end;
 
+{ An update keeps what is set now, which may have been changed in the app since the last install. }
+procedure CurPageChanged(CurPageID: Integer);
+var Hide: Cardinal;
+begin
+  if (CurPageID <> wpSelectTasks) or not FileExists(ExpandConstant('{app}\Dinamik.exe')) then Exit;
+  if not RegValueExists(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Dinamik') then WizardSelectTasks('!startup');
+  if RegQueryDWordValue(HKCU, 'Software\Dinamik', 'HideWindowsBanners', Hide) and (Hide = 0) then WizardSelectTasks('!banners');
+end;
+
 procedure CurUninstallStepChanged(Step: TUninstallStep);
+var Code: Integer;
 begin
   if Step = usUninstall then
   begin
     StopRunningCopy;
+    if Exec(ExpandConstant('{app}\Dinamik.exe'), '--restore-banners', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
+      RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Dinamik');
     RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Dinamik');
   end;
 end;

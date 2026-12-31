@@ -18,7 +18,7 @@ public sealed partial class SettingsWindow : Window
         var monitor = Native.MonitorFromWindow(hwnd, 2);
         Native.GetDpiForMonitor(monitor, 0, out uint dpi, out _);
         var work = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
-        int w = Math.Min(work.Width, (int)(620 * dpi / 96)), h = Math.Min(work.Height, (int)(760 * dpi / 96));
+        int w = Math.Min(work.Width, (int)(620 * dpi / 96)), h = Math.Min(work.Height, (int)(830 * dpi / 96));
         AppWindow.MoveAndResize(new(work.X + (work.Width - w) / 2, work.Y + (work.Height - h) / 2, w, h));
         Build();
     }
@@ -45,6 +45,8 @@ public sealed partial class SettingsWindow : Window
             link.Click += async (_, _) => await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:privacy-notifications"));
             Panel.Children.Add(link);
         }
+        if (s.ShowNotifications && !blocked)
+            Row("\uE7ED", Text.Banners, Text.BannersHint, Toggle(WindowsBanners.Wanted, on => WindowsBanners.Wanted = on));
         Row("\uE740", Text.Fullscreen, Text.FullscreenHint, Toggle(s.HideInFullscreen, on => Settings.Update(x => x.HideInFullscreen = on)));
         Row("\uF2B7", Text.Language, Text.LanguageHint, Choice([("", Text.SystemLanguage), ("tr", "Türkçe"), ("en", "English")], s.Language, v =>
         {
