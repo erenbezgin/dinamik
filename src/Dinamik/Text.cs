@@ -78,6 +78,11 @@ static class Text
     public static string Missing => T("Bulunamadı", "Not found");
     public static string Share => T("Paylaş", "Share");
 
+    public static string Shortcuts => T("Kısayollar", "Shortcuts");
+    public static string ShortcutsHint => T("Sık kullandığın program, klasör ve dosyalar.", "Programs, folders and files you use often.");
+    public static string ShortcutsEmpty => T("Program, klasör ya da dosya ekle. Masaüstünden buraya sürükleyebilirsin.", "Add a program, folder or file. You can drag it here from the desktop.");
+    public static string Add => T("Ekle", "Add");
+
     public static string Weather => T("Hava durumu", "Weather");
     public static string WeatherHint => T("Şimdi, önümüzdeki saatler ve günler. Veri: Open-Meteo.com", "Now, the next hours and days. Data: Open-Meteo.com");
     public static string WeatherEmpty => T("Hava durumu için şehrini seç.", "Pick your city to see its weather.");

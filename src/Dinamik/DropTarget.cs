@@ -21,8 +21,8 @@ public sealed class DropTarget : DropTarget.IDropTarget
 
     /// <summary>Whether files are welcome right now.</summary>
     public Func<bool> Accepts { get; set; } = () => true;
-    /// <summary>Files are being held over the window.</summary>
-    public event Action? Over;
+    /// <summary>Files are being held over this place on the screen.</summary>
+    public event Action<int, int>? Over;
     /// <summary>Paths of existing files, then names and contents of files that exist only inside the drag.</summary>
     public event Action<IReadOnlyList<string>, IReadOnlyList<(string Name, Action<Stream> Save)>>? Dropped;
 
@@ -40,14 +40,14 @@ public sealed class DropTarget : DropTarget.IDropTarget
     int IDropTarget.DragEnter(IDataObject data, int keys, POINT point, ref int effect)
     {
         _files = Accepts() && (Has(data, FileDrop) || Has(data, Descriptor));
-        effect = Offer();
+        effect = Offer(point);
         _picture?.DragEnter(_window, data, ref point, effect);
         return 0;
     }
 
     int IDropTarget.DragOver(int keys, POINT point, ref int effect)
     {
-        effect = Offer();
+        effect = Offer(point);
         _picture?.DragOver(ref point, effect);
         return 0;
     }
@@ -67,10 +67,10 @@ public sealed class DropTarget : DropTarget.IDropTarget
         return 0;
     }
 
-    int Offer()
+    int Offer(POINT point)
     {
         if (!_files) return None;
-        Over?.Invoke();
+        Over?.Invoke(point.X, point.Y);
         return Copy; // never Move, which would let the source delete the file
     }
 

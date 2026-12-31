@@ -1,0 +1,10 @@
+<UserControl x:Class="Dinamik.Pages.ShortcutsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid Padding="14,2,14,12">
+    <ScrollViewer VerticalScrollBarVisibility="Hidden" CornerRadius="14">
+      <VariableSizedWrapGrid x:Name="List" Orientation="Horizontal" ItemWidth="74" ItemHeight="82" MaximumRowsOrColumns="5" HorizontalAlignment="Left"/>
+    </ScrollViewer>
+    <TextBlock x:Name="EmptyText" FontSize="13" Foreground="#A0FFFFFF" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="250" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,14,0"/>
+  </Grid>
+</UserControl>

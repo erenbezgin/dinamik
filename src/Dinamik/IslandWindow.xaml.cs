@@ -48,6 +48,7 @@ public sealed partial class IslandWindow : Window
     DropTarget _drop = null!;
     readonly TimerPage _timerPage = new();
     readonly DownloadsPage _downloadsPage = new();
+    readonly ShortcutsPage _shortcutsPage;
     readonly Queue<IslandNotification> _queue = new();
     readonly bool _animate = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
 
@@ -93,6 +94,8 @@ public sealed partial class IslandWindow : Window
         calendarPage.ConnectRequested += () => SettingsRequested?.Invoke();
         _downloads = new DownloadService(DispatcherQueue);
         _downloadsPage.Attach(_downloads);
+        _shortcutsPage = new ShortcutsPage(_hwnd);
+        _shortcutsPage.Resized += Refresh;
         _trayPage = new TrayPage(_tray, _clipboard, _hwnd);
         _sensors = new SensorService(DispatcherQueue);
         _layers = [(View.Clock, ClockCompact), (View.Media, MediaCompact), (View.TimerSmall, TimerCompact), (View.DownloadSmall, DownloadCompact), (View.Level, LevelCompact), (View.ClockOpen, ClockExpanded), (View.MediaOpen, MediaExpanded), (View.Notification, NotificationView)];
@@ -102,7 +105,7 @@ public sealed partial class IslandWindow : Window
         _power.GadgetConnected += g => { if (!_hidden) Post(new(Text.Connected, g.Name, g.Battery is { } b ? $"{Text.Battery}: {(b / 100.0).ToString("P0", Text.Culture)}" : "", null, null) { Glyph = "\uE702", Time = SensorTime }); };
         var weatherPage = new WeatherPage(new WeatherService());
         weatherPage.ChooseRequested += () => SettingsRequested?.Invoke();
-        foreach (var page in new IIslandPage[] { _trayPage, clipboardPage, _timerPage, calendarPage, weatherPage, new SystemPage(_power), _downloadsPage }) AddPage(page);
+        foreach (var page in new IIslandPage[] { _shortcutsPage, _trayPage, clipboardPage, _timerPage, calendarPage, weatherPage, new SystemPage(_power), _downloadsPage }) AddPage(page);
         _proc = WndProc;
         ConfigureWindow();
         BuildBars();
@@ -296,6 +299,16 @@ public sealed partial class IslandWindow : Window
         Refresh();
     }
 
+    static bool TakesFiles => Settings.Current.Tray || Settings.Current.Shortcuts;
+
+    bool IsOver(FrameworkElement e, int x, int y)
+    {
+        Native.GetWindowRect(_hwnd, out var w);
+        var at = e.TransformToVisual(Root).TransformPoint(default);
+        double left = (x - w.Left) / _scale - at.X, top = (y - w.Top) / _scale - at.Y;
+        return left >= 0 && left < e.ActualWidth && top >= 0 && top < e.ActualHeight;
+    }
+
     void OnHome(object sender, RoutedEventArgs e) => Open(null);
 
     /// <summary>Turning the wheel over the tabs walks through the pages.</summary>
@@ -374,7 +387,7 @@ public sealed partial class IslandWindow : Window
         bool inside = CursorInside();
         bool down = (Native.GetAsyncKeyState(LeftButton) & 0x8000) != 0;
         if (!inside) (_clickedThrough, _pressedOutside, _dragTicks) = (false, down, 0);
-        else if (_resting && down && _pressedOutside && !_clickedThrough && Settings.Current.Tray)
+        else if (_resting && down && _pressedOutside && !_clickedThrough && TakesFiles)
         {
             // Something is being dragged onto the island, though it may turn out to be a text selection.
             if (++_dragTicks >= DragTicks) OfferDrop();
@@ -409,7 +422,7 @@ public sealed partial class IslandWindow : Window
         _dragTicks = 0;
         if (Native.IsMovingWindow() || CoveredAtCursor()) { _clickedThrough = true; return; }
         _offered = Environment.TickCount64;
-        (_hover, _open) = (true, _trayPage);
+        (_hover, _open) = (true, _trayPage.Available ? _trayPage : _shortcutsPage);
         Refresh();
     }
 
@@ -539,13 +552,19 @@ public sealed partial class IslandWindow : Window
             layer.IsHitTestVisible = false;
         }
         UpdateClock(true);
-        _drop = new DropTarget(_hwnd) { Accepts = () => Settings.Current.Tray && !DragSource.Active };
-        _drop.Over += () =>
+        _drop = new DropTarget(_hwnd) { Accepts = () => TakesFiles && !DragSource.Active };
+        _drop.Over += (x, y) =>
         {
             _offered = 0;
-            if (_open is not TrayPage) Open(_trayPage);
+            // Holding files over one of the two tabs that take them opens it.
+            foreach (var (page, tab) in _pages)
+                if (page is TrayPage or ShortcutsPage && page != _open && page.Available && IsOver(tab, x, y)) { Open(page); return; }
+            if (_open is not (TrayPage or ShortcutsPage)) Open(_trayPage.Available ? _trayPage : _shortcutsPage);
         };
-        _drop.Dropped += _tray.Add;
+        _drop.Dropped += (paths, loose) =>
+        {
+            if (_open is ShortcutsPage) _shortcutsPage.Add(paths); else _tray.Add(paths, loose);
+        };
         _ready = true;
         Refresh();
         _clipboard.Enable(Settings.Current.Clipboard);

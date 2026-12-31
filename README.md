@@ -9,6 +9,7 @@
 - **Music:** cover, title, seek bar, previous, play/pause and next, for any player that shows up in Windows' own media controls.
 - **Notifications** appear in the island. Click one to open its app.
 - **No double notifications:** can hide Windows' own banners. The installer asks, settings can change it, and your previous settings come back when you turn it off, quit or uninstall.
+- **Shortcuts:** programs, folders and files one click away. Drag them there from the desktop.
 - **File tray:** drag files onto the island and drag them out again later, one by one or all together. Copy and share work too. Files stay where they are; only things that would vanish, such as a picture from a web page, are copied.
 - **Clipboard:** the text, images and files you copied while Dinamik runs. Click one to copy it again. It is kept in memory only, and copies that password managers mark as private are skipped.
 - **Timer:** pick a length, and the countdown stays visible in the resting island until it rings.

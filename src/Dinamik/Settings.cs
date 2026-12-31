@@ -10,6 +10,8 @@ sealed class Settings
     public bool HideInFullscreen { get; set; } = true;
     public bool Equalizer { get; set; } = true;
     public bool Tray { get; set; } = true;
+    public bool Shortcuts { get; set; } = true;
+    public List<string> ShortcutPaths { get; set; } = [];
     public bool Clipboard { get; set; } = true;
     public bool Timer { get; set; } = true;
     /// <summary>The length last used.</summary>
