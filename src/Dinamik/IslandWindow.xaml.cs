@@ -21,8 +21,8 @@ namespace Dinamik;
 /// </summary>
 public sealed partial class IslandWindow : Window
 {
-    enum View { Clock, Media, TimerSmall, ClockOpen, MediaOpen, Clipboard, Timer, Calendar, Notification }
-    enum Page { Home, Clipboard, Timer, Calendar }
+    enum View { Clock, Media, TimerSmall, DownloadSmall, ClockOpen, MediaOpen, Clipboard, Timer, Calendar, Downloads, Notification }
+    enum Page { Home, Clipboard, Timer, Calendar, Downloads }
 
     const double CanvasW = 460, CanvasH = 264;
     const int OpenTicks = 5, CloseTicks = 2; // of 80 ms each
@@ -36,6 +36,7 @@ public sealed partial class IslandWindow : Window
     readonly ClipboardHistory _clipboard;
     readonly Countdown _countdown;
     readonly CalendarService _calendar;
+    readonly DownloadService _downloads;
     readonly (View View, FrameworkElement Layer)[] _layers;
     readonly (Page Page, Button Tab)[] _tabs;
     readonly Queue<IslandNotification> _queue = new();
@@ -46,6 +47,7 @@ public sealed partial class IslandWindow : Window
     readonly List<Rectangle> _bars = [];
 
     View? _view;
+    (double W, double H, double R)? _size;
     Page _page;
     bool _ready, _hover, _hidden;
     int _changing;
@@ -74,9 +76,11 @@ public sealed partial class IslandWindow : Window
         _calendar = new CalendarService(DispatcherQueue);
         CalendarView.Attach(_calendar);
         CalendarView.ConnectRequested += () => SettingsRequested?.Invoke();
-        _layers = [(View.Clock, ClockCompact), (View.Media, MediaCompact), (View.TimerSmall, TimerCompact), (View.ClockOpen, ClockExpanded), (View.MediaOpen, MediaExpanded),
-            (View.Clipboard, ClipboardView), (View.Timer, TimerView), (View.Calendar, CalendarView), (View.Notification, NotificationView)];
-        _tabs = [(Page.Home, HomeTab), (Page.Clipboard, ClipboardTab), (Page.Timer, TimerTab), (Page.Calendar, CalendarTab)];
+        _downloads = new DownloadService(DispatcherQueue);
+        DownloadsView.Attach(_downloads);
+        _layers = [(View.Clock, ClockCompact), (View.Media, MediaCompact), (View.TimerSmall, TimerCompact), (View.DownloadSmall, DownloadCompact), (View.ClockOpen, ClockExpanded), (View.MediaOpen, MediaExpanded),
+            (View.Clipboard, ClipboardView), (View.Timer, TimerView), (View.Calendar, CalendarView), (View.Downloads, DownloadsView), (View.Notification, NotificationView)];
+        _tabs = [(Page.Home, HomeTab), (Page.Clipboard, ClipboardTab), (Page.Timer, TimerTab), (Page.Calendar, CalendarTab), (Page.Downloads, DownloadsTab)];
         _proc = WndProc;
         ConfigureWindow();
         BuildBars();
@@ -108,6 +112,15 @@ public sealed partial class IslandWindow : Window
             int minutes = Math.Max(1, (int)Math.Ceiling((e.Start - DateTime.Now).TotalMinutes));
             string when = $"{Text.InMinutes(minutes)} · {e.Start.ToString("t", System.Globalization.CultureInfo.CurrentCulture)}";
             Post(new(Text.Calendar, e.Title.Length > 0 ? e.Title : Text.Untitled, e.Place.Length > 0 ? $"{when} · {e.Place}" : when, null, null) { Glyph = "\uE787", Time = ReminderTime });
+        };
+        _downloads.Changed += () =>
+        {
+            DownloadSmall.Text = Text.Bytes(_downloads.Items.Sum(d => d.Size));
+            Refresh();
+        };
+        _downloads.Finished += path =>
+        {
+            if (!_hidden) Post(new(Text.DownloadDone, System.IO.Path.GetFileName(path), Text.ShowInFolder, null, null) { Glyph = "\uE896", Tapped = () => Explore($"/select,\"{path}\"") });
         };
         Settings.Changed += OnSettingsChanged;
     }
@@ -212,11 +225,13 @@ public sealed partial class IslandWindow : Window
         View.Clock => (92, 34, 17),
         View.Media => (236, 34, 17),
         View.TimerSmall => (_countdown.Left.TotalHours >= 1 ? 124 : 104, 34, 17),
+        View.DownloadSmall => (124, 34, 17),
         View.ClockOpen => (300, 128, 34),
         View.MediaOpen => (380, 198, 36),
         View.Clipboard => (380, 236, 34),
         View.Timer => (320, 178, 34),
         View.Calendar => (400, 240, 34),
+        View.Downloads => (360, 58 + Pages.DownloadsPage.RowHeight * Math.Clamp(_downloads.Items.Count, 1, 3), 34),
         _ => (380, 84, 32),
     };
 
@@ -228,14 +243,16 @@ public sealed partial class IslandWindow : Window
             Page.Clipboard => View.Clipboard,
             Page.Timer => View.Timer,
             Page.Calendar => View.Calendar,
+            Page.Downloads when _downloads.Items.Count > 0 => View.Downloads,
             _ => _media.HasMedia ? View.MediaOpen : View.ClockOpen,
         };
         if (_countdown.Active) return View.TimerSmall;
+        if (_downloads.Active && !_media.Playing) return View.DownloadSmall;
         bool stale = !_media.Playing && DateTime.UtcNow - _media.PausedAt > PausedMediaTime;
         return _media.HasMedia && !stale ? View.Media : View.Clock;
     }
 
-    static bool IsResting(View v) => v is View.Clock or View.Media or View.TimerSmall;
+    static bool IsResting(View v) => v is View.Clock or View.Media or View.TimerSmall or View.DownloadSmall;
     static bool IsOpen(View v) => !IsResting(v) && v != View.Notification;
 
     void OnTab(object sender, RoutedEventArgs e)
@@ -249,6 +266,8 @@ public sealed partial class IslandWindow : Window
         ClipboardTab.Visibility = Settings.Current.Clipboard ? Visibility.Visible : Visibility.Collapsed;
         TimerTab.Visibility = Settings.Current.Timer || _countdown.Active ? Visibility.Visible : Visibility.Collapsed;
         CalendarTab.Visibility = Settings.Current.Calendar ? Visibility.Visible : Visibility.Collapsed;
+        DownloadsTab.Visibility = _downloads.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (_page == Page.Downloads && _downloads.Items.Count == 0) _page = Page.Home;
         HomeIcon.Glyph = _media.HasMedia ? "\uE8D6" : "\uE823";
         foreach (var (page, tab) in _tabs) tab.Opacity = page == _page ? 1 : 0.6;
         foreach (var (page, tab) in _tabs) tab.Background = page == _page ? _selectedTab : _plainTab;
@@ -261,17 +280,19 @@ public sealed partial class IslandWindow : Window
         if (!_ready) return;
         if (_hover) UpdateTabs();
         var next = Wanted();
-        if (next == _view) return;
+        if (next == _view && Shape(next) == _size) return;
         var last = _view;
+        var from = _size ?? Shape(next);
         _view = next;
+        _size = Shape(next);
         SetResting(IsResting(next));
         ClipboardView.Show(next == View.Clipboard);
         TimerView.Show(next == View.Timer);
         CalendarView.Show(next == View.Calendar);
+        DownloadsView.Show(next == View.Downloads);
         if (next == View.MediaOpen) UpdateProgress();
 
         var to = Shape(next);
-        var from = Shape(last ?? next);
         // While moving, the region has to cover both shapes plus the spring's overshoot.
         SetRegion((Math.Min(CanvasW, Math.Max(to.W, from.W) + 40), Math.Min(CanvasH, Math.Max(to.H, from.H) + 24), 0));
         _settle.Stop();
@@ -279,6 +300,7 @@ public sealed partial class IslandWindow : Window
 
         bool growing = last is null || to.W * to.H >= from.W * from.H;
         MoveShape(to, growing, last is null);
+        if (last == next) return; // same content, only more or less of it
         MoveMediaParts(next, growing, last is null);
         foreach (var (view, layer) in _layers) Fade(layer, next == view);
         Fade(Tabs, IsOpen(next), false);
@@ -302,7 +324,7 @@ public sealed partial class IslandWindow : Window
         if (++_changing < (wanted && _resting ? OpenTicks : CloseTicks)) return;
         _changing = 0;
         _hover = wanted;
-        if (wanted) _page = _view == View.TimerSmall ? Page.Timer : Page.Home; // open what the resting island shows
+        if (wanted) _page = _view switch { View.TimerSmall => Page.Timer, View.DownloadSmall => Page.Downloads, _ => Page.Home }; // open what the resting island shows
         Refresh();
     }
 
@@ -396,6 +418,7 @@ public sealed partial class IslandWindow : Window
         UpdateBars();
         _clipboard.Enable(Settings.Current.Clipboard);
         _calendar.Update();
+        _downloads.Enable(Settings.Current.Downloads);
         if (Settings.Current.ShowNotifications) _notifications.Start(); else _notifications.Stop();
         WindowsBanners.Sync();
     }
@@ -429,6 +452,7 @@ public sealed partial class IslandWindow : Window
         Refresh();
         _clipboard.Enable(Settings.Current.Clipboard);
         _calendar.Update();
+        _downloads.Enable(Settings.Current.Downloads);
         _tick.Start();
         _hoverTimer.Start();
 #if DEBUG
@@ -585,6 +609,7 @@ public sealed partial class IslandWindow : Window
         Name(ClipboardTab, Text.Clipboard);
         Name(TimerTab, Text.Timer);
         Name(CalendarTab, Text.Calendar);
+        Name(DownloadsTab, Text.Downloads);
         Name(PreviousButton, Text.Previous);
         Name(NextButton, Text.Next);
         Name(PlayButton, Text.PlayPause);
@@ -708,9 +733,13 @@ public sealed partial class IslandWindow : Window
         if (_note is not { } n) return;
         _note = null;
         n.Tapped?.Invoke();
-        if (!string.IsNullOrEmpty(n.AppId))
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"shell:AppsFolder\\{n.AppId}\"") { UseShellExecute = false }); }
-            catch (Exception ex) { Log.Write(ex); }
+        if (!string.IsNullOrEmpty(n.AppId)) Explore($"\"shell:AppsFolder\\{n.AppId}\"");
         NextNotification();
+    }
+
+    static void Explore(string arguments)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", arguments) { UseShellExecute = false }); }
+        catch (Exception e) { Log.Write(e); }
     }
 }

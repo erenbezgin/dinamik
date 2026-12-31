@@ -12,6 +12,7 @@
 - **Pano:** Dinamik açıkken kopyaladığın metinler, görseller ve dosyalar. Birine tıklayınca yeniden kopyalanır. Yalnızca bellekte tutulur, parola yöneticilerinin gizli işaretlediği kopyalar atlanır.
 - **Zamanlayıcı:** süreyi seç, geri sayım küçük adada görünsün, bitince çalsın.
 - **Takvim:** bu ay, yaklaşan etkinlikler ve başlamadan 10 dakika önce haber. Takviminin gizli iCal bağlantısını (Google, Outlook, iCloud) ayarlara yapıştır. Dinamik internete yalnızca bu bağlantıyı indirmek için çıkar; bağlantı şifreli saklanır.
+- **İndirmeler:** ne kadarı indi, ne hızda iniyor, bitince haber. Chrome, Edge, Firefox, Opera ve Chromium tabanlı diğer tarayıcılarla çalışır.
 - **Yoldan çekilir:** odağı çalmaz, görev çubuğunda ve Alt+Tab'da görünmez, kapalıyken tıklamaları alttaki pencereye geçirir, tam ekran oyun ve videolarda gizlenir.
 - **Ayarlar:** Windows ile başlatma, ekran seçimi, üst boşluk, ses çubukları, Türkçe ve İngilizce. Adaya sağ tıkla ya da tepsi simgesini kullan.
 
@@ -34,6 +35,7 @@ dotnet run --project src/Dinamik
 
 - Windows balonları gizliyken, üzerlerindeki düğmelere (örneğin aramayı yanıtlama) yalnızca bildirim merkezinden veya uygulamanın kendisinden ulaşılır. Bir uygulamanın ilk bildirimi yine balonla gelebilir.
 - Gizli işaretlemeyen bir programdan kopyalanan parola pano sayfasında görünür. Oradan kaldırabilir ya da sayfayı ayarlardan kapatabilirsin. Metinler biçimlendirmesi olmadan geri gelir.
+- İndirmelerde yüzde değil miktar ve hız görünür, çünkü tarayıcılar indirme sürerken toplam boyutu paylaşmaz. Yalnızca Windows'un İndirilenler klasörü izlenir.
 - Çoklu monitör ve farklı ölçekli ekranlarda henüz denenmedi.
 
 ## Lisans

@@ -57,12 +57,26 @@ static class Text
         _ => day.ToString(Turkish ? "d MMMM dddd" : "dddd, MMMM d", Culture),
     };
 
+    public static string Downloads => T("İndirilenler", "Downloads");
+    public static string Downloading => T("İndiriliyor…", "Downloading…");
+    public static string DownloadDone => T("İndirme tamamlandı", "Download complete");
+    public static string ShowInFolder => T("Klasörde göstermek için tıkla", "Click to show it in its folder");
+    public static string Waiting => T("bekliyor", "waiting");
+    public static string PerSecond => T("/sn", "/s");
+    public static string Bytes(long n) => n switch
+    {
+        < 1 << 20 => $"{n / 1024.0:0} KB",
+        < 1 << 30 => string.Create(CultureInfo.CurrentCulture, $"{n / 1048576.0:0.0} MB"),
+        _ => string.Create(CultureInfo.CurrentCulture, $"{n / 1073741824.0:0.00} GB"),
+    };
+
     public static string Pages => T("Sayfalar", "Pages");
     public static string ClipboardHint => T("Kopyaladıklarını adada tutar. Diske yazılmaz, Dinamik kapanınca silinir.", "Keeps what you copy in the island. Never saved to disk, gone when Dinamik closes.");
     public static string TimerHint => T("Geri sayım adada görünür, süre dolunca ses çalar.", "The countdown shows in the island and rings when it ends.");
     public static string CalendarHint => T("Bu ay ve yaklaşan etkinlikler. Başlamadan 10 dakika önce haber verir.", "This month and what is coming up. Tells you 10 minutes before it starts.");
     public static string CalendarLink => T("Takvim bağlantısı", "Calendar link");
     public static string CalendarLinkHint => T("Google Takvim: Ayarlar > takvimin > iCal biçiminde gizli adres. Outlook ve iCloud'un yayınlama bağlantısı da olur. Şifreli saklanır.", "Google Calendar: Settings > your calendar > Secret address in iCal format. Outlook and iCloud publishing links work too. Stored encrypted.");
+    public static string DownloadsHint => T("İndirilenler klasörüne inen dosyaların miktarı ve hızı.", "Amount and speed of files arriving in your Downloads folder.");
     public static string General => T("Genel", "General");
     public static string Appearance => T("Görünüm", "Appearance");
     public static string StartWithWindows => T("Windows ile başlat", "Start with Windows");

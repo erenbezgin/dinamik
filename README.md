@@ -12,6 +12,7 @@
 - **Clipboard:** the text, images and files you copied while Dinamik runs. Click one to copy it again. It is kept in memory only, and copies that password managers mark as private are skipped.
 - **Timer:** pick a length, and the countdown stays visible in the resting island until it rings.
 - **Calendar:** this month, what is coming up, and a notice 10 minutes before an event starts. Paste your calendar's private iCal link (Google, Outlook, iCloud) in settings.
+- **Downloads:** how much has arrived and how fast, and a notice when a file is done. Works with Chrome, Edge, Firefox, Opera and other browsers built on Chromium.
 - **Stays out of the way:** never takes focus, never shows in the taskbar or Alt+Tab, lets clicks through while it is closed, and hides in full screen games and videos.
 - **Settings:** start with Windows, choice of screen, top gap, sound bars, English and Turkish. Right-click the island or use the tray icon.
 
@@ -42,6 +43,7 @@ Nothing leaves your computer. Dinamik goes online for one thing only: downloadin
 
 - With Windows' banners hidden, buttons on them, such as answering a call, are only in the notification centre or the app itself. An app's very first notification may still show a banner.
 - A password copied from a program that does not mark it as private does appear in the clipboard page. Remove it there, or turn the page off in settings. Text comes back without its formatting.
+- Downloads show an amount and speed, not a percentage, because browsers do not reveal the total size while downloading. Only the Windows Downloads folder is watched.
 - Not yet tested on multi-monitor or mixed-DPI setups. Reports are welcome.
 
 ## License

@@ -14,6 +14,7 @@ sealed class Settings
     /// <summary>The length last used.</summary>
     public int TimerMinutes { get; set; } = 25;
     public bool Calendar { get; set; } = true;
+    public bool Downloads { get; set; } = true;
     /// <summary>Encrypted; see <see cref="CalendarService.Link"/>.</summary>
     public string CalendarLink { get; set; } = "";
     public int TopGap { get; set; } = 8;
