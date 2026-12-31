@@ -19,6 +19,7 @@
 - **Volume and brightness:** shows the level when it changes, whether by key, mouse or another program.
 - **System:** volume slider, processor, graphics, memory and network, plus the charge of the computer and its Bluetooth devices. Tells you when the battery gets low, the charger goes in or out, or a device connects.
 - **Weather:** now, the next hours and the next five days for the city you pick. Your location is never read, and nothing is asked before you pick one. Data by [Open-Meteo.com](https://open-meteo.com/).
+- **Themes:** eight colours, the Windows accent colour or any colour of your own, with adjustable transparency. Let it float as an island or hang from the top edge as a notch.
 - **Stays out of the way:** never takes focus, never shows in the taskbar or Alt+Tab, lets clicks through while it is closed, and hides in full screen games and videos.
 - **Settings:** start with Windows, choice of screen, top gap, sound bars, English and Turkish. Right-click the island or use the tray icon.
 

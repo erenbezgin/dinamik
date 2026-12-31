@@ -9,7 +9,7 @@ namespace Dinamik.Pages;
 /// <summary>Files dropped on the island. Drag one out, or all of them by the heading.</summary>
 public sealed partial class TrayPage : UserControl, IIslandPage
 {
-    static readonly SolidColorBrush Tile = new(Windows.UI.Color.FromArgb(255, 28, 28, 30));
+    static readonly SolidColorBrush Tile = new(Windows.UI.Color.FromArgb(28, 255, 255, 255));
     readonly Dictionary<string, ImageSource> _pictures = [];
     readonly Tray _tray;
     readonly ClipboardHistory _clipboard;

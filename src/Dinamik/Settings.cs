@@ -30,10 +30,20 @@ sealed class Settings
     /// <summary>Encrypted; see <see cref="CalendarService.Link"/>.</summary>
     public string CalendarLink { get; set; } = "";
     public int TopGap { get; set; } = 8;
+    /// <summary>One of <see cref="Dinamik.Theme"/>'s names; empty is black.</summary>
+    public string Theme { get; set; } = "";
+    /// <summary>The user's own colour, as 0xRRGGBB.</summary>
+    public int ThemeColor { get; set; } = 0x101C36;
+    /// <summary>In percent.</summary>
+    public int Transparency { get; set; }
+    public bool Notch { get; set; }
     /// <summary>Device name of the chosen screen; empty means the primary one.</summary>
     public string Monitor { get; set; } = "";
     /// <summary>"tr", "en", or empty to follow Windows.</summary>
     public string Language { get; set; } = "";
+
+    /// <summary>Beyond this, text gets hard to read over a bright window.</summary>
+    public const int MaxTransparency = 40;
 
     public static Settings Current { get; private set; } = new();
     public static event Action? Changed;
@@ -50,6 +60,7 @@ sealed class Settings
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { Log.Write(e); }
         Current.TopGap = Math.Clamp(Current.TopGap, 0, 40);
+        Current.Transparency = Math.Clamp(Current.Transparency, 0, MaxTransparency);
     }
 
     public static void Update(Action<Settings> change)

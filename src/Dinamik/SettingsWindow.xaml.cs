@@ -78,11 +78,28 @@ public sealed partial class SettingsWindow : Window
         Row("\uE767", Text.Levels, Text.LevelsHint, Toggle(s.Levels, on => Settings.Update(x => x.Levels = on)));
 
         Header(Text.Appearance);
+        var themes = Theme.Presets.Select(p => p.Id).Append(Theme.Accent).Append(Theme.Custom).Select(id => (id, Text.ThemeName(id))).ToList();
+        Row("\uE790", Text.Theme, Text.ThemeHint, Choice(themes, s.Theme, v => { Settings.Update(x => x.Theme = v); DispatcherQueue.TryEnqueue(Build); }));
+        if (s.Theme == Theme.Custom)
+        {
+            var picker = new ColorPicker
+            {
+                Color = Windows.UI.Color.FromArgb(255, (byte)(s.ThemeColor >> 16), (byte)(s.ThemeColor >> 8), (byte)s.ThemeColor), Margin = new Thickness(52, 4, 0, 8),
+                IsAlphaEnabled = false, IsMoreButtonVisible = false, IsColorChannelTextInputVisible = false, IsHexInputVisible = true, HorizontalAlignment = HorizontalAlignment.Left,
+            };
+            picker.ColorChanged += (_, e) => Settings.Update(x => x.ThemeColor = e.NewColor.R << 16 | e.NewColor.G << 8 | e.NewColor.B);
+            Panel.Children.Add(picker);
+        }
+        var clear = new Slider { Minimum = 0, Maximum = Settings.MaxTransparency, Value = s.Transparency, Width = 160 };
+        clear.ValueChanged += (_, e) => Settings.Update(x => x.Transparency = (int)e.NewValue);
+        Row("\uE727", Text.Transparency, Text.TransparencyHint, clear);
         var screens = new List<(string, string)> { ("", Text.PrimaryScreen) };
         screens.AddRange(Monitors.All().Select((m, i) => (m.Device, $"{Text.Screen} {i + 1}")));
         Row("\uE7F4", Text.Screen, Text.ScreenHint, Choice(screens, s.Monitor, v => Settings.Update(x => x.Monitor = v)));
         var gap = new Slider { Minimum = 0, Maximum = 40, Value = s.TopGap, Width = 160 };
+        gap.IsEnabled = !s.Notch;
         gap.ValueChanged += (_, e) => Settings.Update(x => x.TopGap = (int)e.NewValue);
+        Row("\uE90E", Text.Notch, Text.NotchHint, Toggle(s.Notch, on => { Settings.Update(x => x.Notch = on); gap.IsEnabled = !on; }));
         Row("\uE74A", Text.TopGap, Text.TopGapHint, gap);
         Row("\uE8D6", Text.Equalizer, Text.EqualizerHint, Toggle(s.Equalizer, on => Settings.Update(x => x.Equalizer = on)));
 

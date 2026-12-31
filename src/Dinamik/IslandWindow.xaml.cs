@@ -63,7 +63,7 @@ public sealed partial class IslandWindow : Window
     int _changing, _dragTicks;
     bool _pressedOutside;
     long _offered;
-    bool _dotShown;
+    bool _dotShown, _notch = Settings.Current.Notch;
     bool _resting, _clickedThrough;
     double _scale = 1;
     nint _monitor, _lastForeground;
@@ -110,6 +110,7 @@ public sealed partial class IslandWindow : Window
         ConfigureWindow();
         BuildBars();
         ApplyText();
+        ApplyTheme();
 
         _tick = MakeTimer(1000, OnTick);
         _hoverTimer = MakeTimer(80, OnHoverTick);
@@ -221,7 +222,7 @@ public sealed partial class IslandWindow : Window
         _scale = dpi / 96.0;
         var work = Monitors.Info(_monitor).Work;
         int w = Px(CanvasW), h = Px(CanvasH);
-        int x = work.Left + (work.Right - work.Left - w) / 2, y = work.Top + Px(Settings.Current.TopGap);
+        int x = work.Left + (work.Right - work.Left - w) / 2, y = work.Top + (Notch ? 0 : Px(Settings.Current.TopGap));
         Native.GetWindowRect(_hwnd, out var now);
         if (now.Left != x || now.Top != y || now.Right - now.Left != w || now.Bottom - now.Top != h)
             Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, x, y, w, h, Native.SWP_NOACTIVATE | Native.SWP_FRAMECHANGED);
@@ -233,10 +234,21 @@ public sealed partial class IslandWindow : Window
 
     void SetRegion((double W, double H, double R) s)
     {
+        if (Notch) { SetNotchRegion(s); return; }
         // Two spare pixels so the soft edge of the shape is not cut off.
         double left = (CanvasW - s.W) / 2;
         int d = Px(s.R * 2); // rounded, so clicks beside the corners pass too
         Native.SetWindowRgn(_hwnd, Native.CreateRoundRectRgn(Px(left) - 2, -2, Px(left + s.W) + 3, Px(s.H) + 3, d, d), false);
+    }
+
+    /// <summary>A notch hangs from the edge of the screen instead of floating below it.</summary>
+    static bool Notch => Settings.Current.Notch;
+
+    void SetNotchRegion((double W, double H, double R) s)
+    {
+        double left = (CanvasW - s.W) / 2;
+        int d = Px(s.R * 2);
+        Native.SetWindowRgn(_hwnd, Native.CreateRoundRectRgn(Px(left) - 2, -d, Px(left + s.W) + 3, Px(s.H) + 3, d, d), false);
     }
 
     bool CursorInside()
@@ -511,9 +523,19 @@ public sealed partial class IslandWindow : Window
         }
     }
 
+    void ApplyTheme()
+    {
+        Root.Background = new SolidColorBrush(Theme.Background);
+        if (_notch == Notch) return;
+        _notch = Notch;
+        _size = null; // same content, another outline
+        Refresh();
+    }
+
     void OnSettingsChanged()
     {
         ApplyText();
+        ApplyTheme();
         UpdateClock(true);
         Place();
         UpdateBars();
@@ -615,8 +637,9 @@ public sealed partial class IslandWindow : Window
 
     void MoveShape((double W, double H, double R) s, bool open, bool instant)
     {
-        var offset = new Vector2((float)(CanvasW - s.W) / 2, 0);
-        var size = new Vector2((float)s.W, (float)s.H);
+        float above = Notch ? (float)s.R : 0; // the upper corners lie outside the window
+        var offset = new Vector2((float)(CanvasW - s.W) / 2, -above);
+        var size = new Vector2((float)s.W, (float)s.H + above);
         var radius = new Vector2((float)s.R);
         if (instant || !_animate)
         {

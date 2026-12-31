@@ -61,7 +61,7 @@ public sealed partial class ShortcutsPage : UserControl, IIslandPage
         var text = new TextBlock { Text = name, FontSize = 11, LineHeight = 13, TextTrimming = TextTrimming.CharacterEllipsis, HorizontalAlignment = HorizontalAlignment.Center };
         var tile = new Button
         {
-            Width = 70, Height = 78, Padding = new(3, 6, 3, 2), CornerRadius = new(14), BorderThickness = new(0), IsTabStop = false, Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 28, 28, 30)),
+            Width = 70, Height = 78, Padding = new(3, 6, 3, 2), CornerRadius = new(14), BorderThickness = new(0), IsTabStop = false, Background = new SolidColorBrush(Windows.UI.Color.FromArgb(28, 255, 255, 255)),
             Content = new StackPanel { Spacing = 7, Children = { picture, text } },
         };
         AutomationProperties.SetName(tile, name);

@@ -134,6 +134,18 @@ static class Text
     public static string TrayHint => T("Dosyaları adanın üstüne sürükle, sonra istediğin yere geri sürükle. Kopyası alınmaz.", "Drag files onto the island, then drag them out where you need them. No copies are made.");
     public static string Levels => T("Ses ve parlaklık", "Volume and brightness");
     public static string LevelsHint => T("Değiştiğinde adada düzeyini gösterir.", "Shows the level in the island when it changes.");
+    public static string Theme => T("Renk", "Colour");
+    public static string ThemeHint => T("Açık renkler, yazı okunsun diye koyulaştırılır.", "Light colours are darkened so that text stays readable.");
+    public static string ThemeName(string id) => id switch
+    {
+        "graphite" => T("Grafit", "Graphite"), "midnight" => T("Gece mavisi", "Midnight"), "ocean" => T("Okyanus", "Ocean"), "forest" => T("Orman", "Forest"),
+        "plum" => T("Mürdüm", "Plum"), "wine" => T("Bordo", "Wine"), "coffee" => T("Kahve", "Coffee"),
+        "accent" => T("Windows rengi", "Windows accent"), "custom" => T("Kendi rengim", "My own"), _ => T("Siyah", "Black"),
+    };
+    public static string Transparency => T("Saydamlık", "Transparency");
+    public static string TransparencyHint => T("Arkadaki pencere hafifçe görünür.", "Lets the window behind shine through a little.");
+    public static string Notch => T("Çentik biçimi", "Notch shape");
+    public static string NotchHint => T("Ada havada durmaz, ekranın üst kenarına yapışır.", "The island hangs from the edge of the screen instead of floating.");
     public static string General => T("Genel", "General");
     public static string Appearance => T("Görünüm", "Appearance");
     public static string StartWithWindows => T("Windows ile başlat", "Start with Windows");
