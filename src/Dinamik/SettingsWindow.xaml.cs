@@ -9,11 +9,13 @@ namespace Dinamik;
 public sealed partial class SettingsWindow : Window
 {
     readonly CalendarService _calendar;
+    readonly ExtensionService _extensions;
     TextBlock? _calendarStatus;
 
-    internal SettingsWindow(CalendarService calendar)
+    internal SettingsWindow(CalendarService calendar, ExtensionService extensions)
     {
-        _calendar = calendar;
+        (_calendar, _extensions) = (calendar, extensions);
+        extensions.Reload();
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleArea);
@@ -76,6 +78,24 @@ public sealed partial class SettingsWindow : Window
         Row("\uE9D9", Text.System, Text.SystemHint, Toggle(s.System, on => Settings.Update(x => x.System = on)));
         Row("\uE722", Text.Sensors, Text.SensorsHint, Toggle(s.Sensors, on => Settings.Update(x => x.Sensors = on)));
         Row("\uE767", Text.Levels, Text.LevelsHint, Toggle(s.Levels, on => Settings.Update(x => x.Levels = on)));
+
+        Header(Text.Extensions);
+        Panel.Children.Add(new TextBlock { Text = Text.ExtensionsHint, FontSize = 12, Opacity = 0.7, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 4) });
+        foreach (var e in _extensions.Items)
+            Row(e.Glyph, e.Name, e.Manifest.Description, Toggle(e.Enabled, on => Settings.Update(x =>
+            {
+                x.Extensions.RemoveAll(id => id.Equals(e.Id, StringComparison.OrdinalIgnoreCase));
+                if (on) x.Extensions.Add(e.Id);
+            })));
+        var folder = new Button { Content = Text.OpenFolder };
+        folder.Click += (_, _) =>
+        {
+            try { Shell.Open(Directory.CreateDirectory(ExtensionService.Folder).FullName); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Log.Write(error); }
+        };
+        var again = new Button { Content = Text.LookAgain };
+        again.Click += (_, _) => { _extensions.Reload(); Build(); };
+        Panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 4, 0, 4), Children = { folder, again } });
 
         Header(Text.Appearance);
         var themes = Theme.Presets.Select(p => p.Id).Append(Theme.Accent).Append(Theme.Custom).Select(id => (id, Text.ThemeName(id))).ToList();

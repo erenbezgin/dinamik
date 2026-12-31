@@ -82,6 +82,13 @@ static class Text
     public static string Like => T("Favorilere ekle", "Add to favourites");
     public static string Unlike => T("Favorilerden çıkar", "Remove from favourites");
 
+    public static string Extensions => T("Eklentiler", "Extensions");
+    public static string ExtensionsHint => T("Eklenti, bilgisayarında senin yetkilerinle çalışan bir programdır. Yalnızca güvendiklerini aç.", "An extension is a program that runs on your computer with your rights. Turn on only those you trust.");
+    public static string ExtensionSlow => T("Zamanında yanıt vermedi", "Did not answer in time");
+    public static string ExtensionBadOutput => T("Çıktısı okunamadı", "Its output could not be read");
+    public static string OpenFolder => T("Klasörü aç", "Open folder");
+    public static string LookAgain => T("Yeniden tara", "Look again");
+
     public static string Shortcuts => T("Kısayollar", "Shortcuts");
     public static string ShortcutsHint => T("Sık kullandığın program, klasör ve dosyalar.", "Programs, folders and files you use often.");
     public static string ShortcutsEmpty => T("Program, klasör ya da dosya ekle. Masaüstünden buraya sürükleyebilirsin.", "Add a program, folder or file. You can drag it here from the desktop.");

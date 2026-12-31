@@ -21,6 +21,7 @@
 - **Sistem:** ses çubuğu, işlemci, ekran kartı, bellek ve ağ; bilgisayarın ve Bluetooth cihazlarının pili. Pil azalınca, şarj takılıp çıkınca ve cihaz bağlanınca haber verir.
 - **Hava durumu:** seçtiğin şehir için şimdi, önümüzdeki saatler ve beş gün. Konumun hiç okunmaz, şehir seçmeden internete bağlanılmaz. Veri: [Open-Meteo.com](https://open-meteo.com/).
 - **Temalar:** sekiz hazır renk, Windows rengi ya da kendi rengin, ayarlanabilir saydamlıkla. Ada gibi havada dursun ya da çentik gibi üst kenara yapışsın.
+- **Eklentiler:** istediğin dille kendi kartını yaz. [Nasıl yapılır (İngilizce)](docs/extensions.md)
 - **Yoldan çekilir:** odağı çalmaz, görev çubuğunda ve Alt+Tab'da görünmez, kapalıyken tıklamaları alttaki pencereye geçirir, tam ekran oyun ve videolarda gizlenir.
 - **Ayarlar:** Windows ile başlatma, ekran seçimi, üst boşluk, ses çubukları, Türkçe ve İngilizce. Adaya sağ tıkla ya da tepsi simgesini kullan.
 

@@ -44,6 +44,8 @@ public sealed partial class IslandWindow : Window
     readonly (View View, FrameworkElement Layer)[] _layers;
     readonly Tray _tray = new();
     readonly Favorites _favorites = new();
+    readonly ExtensionService _extensions;
+    internal ExtensionService Extensions => _extensions;
     readonly List<(IIslandPage Page, Button Tab)> _pages = [];
     readonly TrayPage _trayPage;
     DropTarget _drop = null!;
@@ -108,7 +110,10 @@ public sealed partial class IslandWindow : Window
         _power.GadgetConnected += g => { if (!_hidden) Post(new(Text.Connected, g.Name, g.Battery is { } b ? $"{Text.Battery}: {(b / 100.0).ToString("P0", Text.Culture)}" : "", null, null) { Glyph = "\uE702", Time = SensorTime }); };
         var weatherPage = new WeatherPage(new WeatherService());
         weatherPage.ChooseRequested += () => SettingsRequested?.Invoke();
-        foreach (var page in new IIslandPage[] { new FavoritesPage(_favorites), _shortcutsPage, _trayPage, clipboardPage, _timerPage, calendarPage, weatherPage, new SystemPage(_power), _downloadsPage }) AddPage(page);
+        _extensions = new ExtensionService(DispatcherQueue);
+        _extensions.Changed += () => { if (_ready) Refresh(); };
+        _extensions.Notified += (x, text) => { if (!_hidden) Post(new(x.Name, text, "", null, null) { Glyph = x.Glyph, Time = SensorTime }); };
+        foreach (var page in new IIslandPage[] { new FavoritesPage(_favorites), _shortcutsPage, _trayPage, clipboardPage, _timerPage, calendarPage, weatherPage, new SystemPage(_power), _downloadsPage, new ExtensionsPage(_extensions) }) AddPage(page);
         _proc = WndProc;
         ConfigureWindow();
         BuildBars();
@@ -548,6 +553,7 @@ public sealed partial class IslandWindow : Window
         _sensors.Enable(Settings.Current.Sensors);
         _levels.Enable(Settings.Current.Levels);
         _power.Enable(Settings.Current.System);
+        _extensions.Update();
         if (Settings.Current.ShowNotifications) _notifications.Start(); else _notifications.Stop();
         WindowsBanners.Sync();
     }
@@ -591,6 +597,7 @@ public sealed partial class IslandWindow : Window
             if (_open is ShortcutsPage) _shortcutsPage.Add(paths); else _tray.Add(paths, loose);
         };
         _ready = true;
+        _extensions.Reload();
         Refresh();
         _clipboard.Enable(Settings.Current.Clipboard);
         _calendar.Update();

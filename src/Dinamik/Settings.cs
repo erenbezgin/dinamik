@@ -12,6 +12,8 @@ sealed class Settings
     public bool Tray { get; set; } = true;
     public bool Shortcuts { get; set; } = true;
     public List<string> ShortcutPaths { get; set; } = [];
+    /// <summary>The extensions that are turned on.</summary>
+    public List<string> Extensions { get; set; } = [];
     public bool Clipboard { get; set; } = true;
     public bool Timer { get; set; } = true;
     /// <summary>The length last used.</summary>

@@ -49,7 +49,7 @@ public partial class App : Application
     {
         if (_settings is null)
         {
-            _settings = new SettingsWindow(_island!.Calendar);
+            _settings = new SettingsWindow(_island!.Calendar, _island.Extensions);
             _settings.Closed += (_, _) => _settings = null;
         }
         _settings.Activate();

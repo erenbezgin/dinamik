@@ -1,0 +1,8 @@
+{
+  "name": "Disk space",
+  "description": "Shows how full the system drive is.",
+  "icon": "EDA2",
+  "command": "powershell.exe",
+  "arguments": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "disk-space.ps1"],
+  "interval": 300
+}
