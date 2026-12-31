@@ -82,6 +82,20 @@ static class Native
     }
 
     [DllImport("user32")] static extern void mouse_event(uint flags, int x, int y, int data, nint extra);
+    /// <summary>
+    /// While some programs are active, Windows agrees to keep another window on top and then does not. It does so
+    /// after being told the opposite first.
+    /// </summary>
+    public static void KeepOnTop(nint hwnd)
+    {
+        const nint NotTopmost = -2;
+        const uint OnlyOrder = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE;
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, OnlyOrder);
+        if ((GetWindowLong(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0) return;
+        SetWindowPos(hwnd, NotTopmost, 0, 0, 0, 0, OnlyOrder);
+        SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, OnlyOrder);
+    }
+
     /// <summary>The window of that thread which has captured the mouse, if any.</summary>
     public static nint CaptureOf(uint thread)
     {

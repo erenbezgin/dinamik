@@ -15,6 +15,7 @@
 - **Takvim:** bu ay, yaklaşan etkinlikler ve başlamadan 10 dakika önce haber. Takviminin gizli iCal bağlantısını (Google, Outlook, iCloud) ayarlara yapıştır. Dinamik internete yalnızca bu bağlantıyı indirmek için çıkar; bağlantı şifreli saklanır.
 - **İndirmeler:** ne kadarı indi, ne hızda iniyor, bitince haber. Chrome, Edge, Firefox, Opera ve Chromium tabanlı diğer tarayıcılarla çalışır.
 - **Kamera ve mikrofon:** birini kullanmaya başlayan uygulamanın adını söyler, kullanım sürdükçe adada yeşil ya da turuncu nokta yanar.
+- **Ses ve parlaklık:** tuşla, fareyle ya da başka bir programla değiştiğinde düzeyi gösterir.
 - **Yoldan çekilir:** odağı çalmaz, görev çubuğunda ve Alt+Tab'da görünmez, kapalıyken tıklamaları alttaki pencereye geçirir, tam ekran oyun ve videolarda gizlenir.
 - **Ayarlar:** Windows ile başlatma, ekran seçimi, üst boşluk, ses çubukları, Türkçe ve İngilizce. Adaya sağ tıkla ya da tepsi simgesini kullan.
 

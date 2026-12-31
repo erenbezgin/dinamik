@@ -88,6 +88,8 @@ static class Text
     public static string Sensors => T("Kamera ve mikrofon uyarısı", "Camera and microphone notice");
     public static string SensorsHint => T("Biri kullanılınca hangi uygulama olduğunu söyler, kullanım sürdükçe adada nokta yanar. Yeşil kamera, turuncu mikrofon.", "Names the app when one is used and keeps a dot in the island meanwhile. Green is the camera, orange the microphone.");
     public static string TrayHint => T("Dosyaları adanın üstüne sürükle, sonra istediğin yere geri sürükle. Kopyası alınmaz.", "Drag files onto the island, then drag them out where you need them. No copies are made.");
+    public static string Levels => T("Ses ve parlaklık", "Volume and brightness");
+    public static string LevelsHint => T("Değiştiğinde adada düzeyini gösterir.", "Shows the level in the island when it changes.");
     public static string General => T("Genel", "General");
     public static string Appearance => T("Görünüm", "Appearance");
     public static string StartWithWindows => T("Windows ile başlat", "Start with Windows");

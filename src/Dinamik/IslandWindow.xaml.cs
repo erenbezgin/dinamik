@@ -22,7 +22,7 @@ namespace Dinamik;
 /// </summary>
 public sealed partial class IslandWindow : Window
 {
-    enum View { Clock, Media, TimerSmall, DownloadSmall, ClockOpen, MediaOpen, Page, Notification }
+    enum View { Clock, Media, TimerSmall, DownloadSmall, Level, ClockOpen, MediaOpen, Page, Notification }
 
     const double CanvasW = 560, CanvasH = 280;
     const int OpenTicks = 5, CloseTicks = 2, DragTicks = 3; // of 80 ms each
@@ -31,7 +31,7 @@ public sealed partial class IslandWindow : Window
 
     readonly nint _hwnd;
     readonly Native.SubclassProc _proc;
-    readonly DispatcherQueueTimer _tick, _hoverTimer, _settle, _barTimer;
+    readonly DispatcherQueueTimer _tick, _levelTimer, _hoverTimer, _settle, _barTimer;
     readonly MediaService _media;
     readonly NotificationService _notifications;
     readonly ClipboardHistory _clipboard;
@@ -39,6 +39,7 @@ public sealed partial class IslandWindow : Window
     readonly CalendarService _calendar;
     readonly DownloadService _downloads;
     readonly SensorService _sensors;
+    readonly LevelService _levels;
     readonly (View View, FrameworkElement Layer)[] _layers;
     readonly Tray _tray = new();
     readonly List<(IIslandPage Page, Button Tab)> _pages = [];
@@ -93,7 +94,7 @@ public sealed partial class IslandWindow : Window
         _downloadsPage.Attach(_downloads);
         _trayPage = new TrayPage(_tray, _clipboard, _hwnd);
         _sensors = new SensorService(DispatcherQueue);
-        _layers = [(View.Clock, ClockCompact), (View.Media, MediaCompact), (View.TimerSmall, TimerCompact), (View.DownloadSmall, DownloadCompact), (View.ClockOpen, ClockExpanded), (View.MediaOpen, MediaExpanded), (View.Notification, NotificationView)];
+        _layers = [(View.Clock, ClockCompact), (View.Media, MediaCompact), (View.TimerSmall, TimerCompact), (View.DownloadSmall, DownloadCompact), (View.Level, LevelCompact), (View.ClockOpen, ClockExpanded), (View.MediaOpen, MediaExpanded), (View.Notification, NotificationView)];
         foreach (var page in new IIslandPage[] { _trayPage, clipboardPage, _timerPage, calendarPage, _downloadsPage }) AddPage(page);
         _proc = WndProc;
         ConfigureWindow();
@@ -102,6 +103,7 @@ public sealed partial class IslandWindow : Window
 
         _tick = MakeTimer(1000, OnTick);
         _hoverTimer = MakeTimer(80, OnHoverTick);
+        _levelTimer = MakeTimer(1600, () => { _levelTimer!.Stop(); Refresh(); });
         _barTimer = MakeTimer(50, StepBars);
         _settle = MakeTimer(650, () => { _settle!.Stop(); SetRegion(Shape(_view!.Value)); });
         Root.RightTapped += (_, _) => Message?.Invoke(_hwnd, Native.WM_APP, 0, (nint)Native.WM_RBUTTONUP);
@@ -136,6 +138,8 @@ public sealed partial class IslandWindow : Window
         {
             if (!_hidden) Post(new(Text.DownloadDone, System.IO.Path.GetFileName(path), Text.ShowInFolder, null, null) { Glyph = "\uE896", Tapped = () => Shell.Explore($"/select,\"{path}\"") });
         };
+        _levels = new LevelService(DispatcherQueue);
+        _levels.Changed += ShowLevel;
         _sensors.Changed += OnSensorsChanged;
         _sensors.Started += use => { if (!_hidden) ShowSensor(use); };
         Settings.Changed += OnSettingsChanged;
@@ -157,7 +161,6 @@ public sealed partial class IslandWindow : Window
         var presenter = (OverlappedPresenter)AppWindow.Presenter;
         presenter.SetBorderAndTitleBar(false, false);
         presenter.IsResizable = false;
-        presenter.IsAlwaysOnTop = true;
 
         long ex = Native.GetWindowLong(_hwnd, Native.GWL_EXSTYLE);
         Native.SetWindowLong(_hwnd, Native.GWL_EXSTYLE, (nint)((ex | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_LAYERED) & ~Native.WS_EX_APPWINDOW));
@@ -197,6 +200,7 @@ public sealed partial class IslandWindow : Window
     {
         Place();
         AppWindow.Show(false);
+        Native.KeepOnTop(_hwnd);
         Place(); // now that XAML is live, correct for the target screen's scale
     }
 
@@ -243,6 +247,7 @@ public sealed partial class IslandWindow : Window
         View.Media => (236 + DotRoom, 34, 17),
         View.TimerSmall => ((_countdown.Left.TotalHours >= 1 ? 124 : 104) + DotRoom, 34, 17),
         View.DownloadSmall => (124 + DotRoom, 34, 17),
+        View.Level => (236 + DotRoom, 34, 17),
         View.ClockOpen => (Math.Max(300, TabsWidth), 128, 34),
         View.MediaOpen => (Math.Max(380, TabsWidth), 198, 36),
         View.Page => (Math.Max(_open!.Size.W, TabsWidth), _open.Size.H, 34),
@@ -254,6 +259,7 @@ public sealed partial class IslandWindow : Window
 
     View Wanted()
     {
+        if (_levelTimer.IsRunning && !_hover) return View.Level; // brief, so even a notice can wait
         if (_note is not null) return View.Notification;
         if (_hover) return _open is not null ? View.Page : _media.HasMedia ? View.MediaOpen : View.ClockOpen;
         if (_countdown.Active) return View.TimerSmall;
@@ -262,7 +268,7 @@ public sealed partial class IslandWindow : Window
         return _media.HasMedia && !stale ? View.Media : View.Clock;
     }
 
-    static bool IsResting(View v) => v is View.Clock or View.Media or View.TimerSmall or View.DownloadSmall;
+    static bool IsResting(View v) => v is View.Clock or View.Media or View.TimerSmall or View.DownloadSmall or View.Level;
     static bool IsOpen(View v) => !IsResting(v) && v != View.Notification;
 
     void AddPage(IIslandPage page)
@@ -476,14 +482,11 @@ public sealed partial class IslandWindow : Window
             Native.ShowWindow(_hwnd, full ? Native.SW_HIDE : Native.SW_SHOWNOACTIVATE);
         }
         bool lost = (Native.GetWindowLong(_hwnd, Native.GWL_EXSTYLE) & Native.WS_EX_TOPMOST) == 0;
-#if DEBUG
-        if (lost) Log.Write(new InvalidOperationException("The island was no longer on top."));
-#endif
         if ((lost || (fg != _lastForeground && fg != _hwnd)) && !full)
         {
             // Another always-on-top window may have been raised over the island.
             _lastForeground = fg;
-            Native.SetWindowPos(_hwnd, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
+            Native.KeepOnTop(_hwnd);
         }
     }
 
@@ -497,6 +500,7 @@ public sealed partial class IslandWindow : Window
         _calendar.Update();
         _downloads.Enable(Settings.Current.Downloads);
         _sensors.Enable(Settings.Current.Sensors);
+        _levels.Enable(Settings.Current.Levels);
         if (Settings.Current.ShowNotifications) _notifications.Start(); else _notifications.Stop();
         WindowsBanners.Sync();
     }
@@ -539,6 +543,7 @@ public sealed partial class IslandWindow : Window
         _calendar.Update();
         _downloads.Enable(Settings.Current.Downloads);
         _sensors.Enable(Settings.Current.Sensors);
+        _levels.Enable(Settings.Current.Levels);
         _tick.Start();
         _hoverTimer.Start();
 #if DEBUG
@@ -787,6 +792,18 @@ public sealed partial class IslandWindow : Window
         double part = Math.Clamp(e.GetCurrentPoint(SeekBar).Position.X / SeekBar.ActualWidth, 0, 1);
         Progress.Width = SeekBar.ActualWidth * part;
         await _media.SeekAsync(_media.Duration * part);
+    }
+
+    void ShowLevel(Level level, int value, bool muted)
+    {
+        if (_hidden || _hover) return;
+        LevelIcon.Glyph = level == Level.Brightness ? "\uE706" : muted || value == 0 ? "\uE74F" : value < 34 ? "\uE993" : value < 67 ? "\uE994" : "\uE995";
+        LevelFill.Width = 142 * value / 100.0;
+        LevelFill.Opacity = muted ? 0.4 : 1;
+        LevelText.Text = value.ToString();
+        _levelTimer.Stop();
+        _levelTimer.Start();
+        Refresh();
     }
 
     // ---- Camera and microphone --------------------------------------------------------------------------
