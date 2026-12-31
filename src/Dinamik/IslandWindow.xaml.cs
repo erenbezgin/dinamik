@@ -21,12 +21,12 @@ namespace Dinamik;
 /// </summary>
 public sealed partial class IslandWindow : Window
 {
-    enum View { Clock, Media, TimerSmall, ClockOpen, MediaOpen, Clipboard, Timer, Notification }
-    enum Page { Home, Clipboard, Timer }
+    enum View { Clock, Media, TimerSmall, ClockOpen, MediaOpen, Clipboard, Timer, Calendar, Notification }
+    enum Page { Home, Clipboard, Timer, Calendar }
 
     const double CanvasW = 460, CanvasH = 264;
     const int OpenTicks = 5, CloseTicks = 2; // of 80 ms each
-    static readonly TimeSpan NotificationTime = TimeSpan.FromSeconds(5), AlarmTime = TimeSpan.FromSeconds(20), PausedMediaTime = TimeSpan.FromMinutes(2);
+    static readonly TimeSpan NotificationTime = TimeSpan.FromSeconds(5), AlarmTime = TimeSpan.FromSeconds(20), ReminderTime = TimeSpan.FromSeconds(12), PausedMediaTime = TimeSpan.FromMinutes(2);
 
     readonly nint _hwnd;
     readonly Native.SubclassProc _proc;
@@ -35,6 +35,7 @@ public sealed partial class IslandWindow : Window
     readonly NotificationService _notifications;
     readonly ClipboardHistory _clipboard;
     readonly Countdown _countdown;
+    readonly CalendarService _calendar;
     readonly (View View, FrameworkElement Layer)[] _layers;
     readonly (Page Page, Button Tab)[] _tabs;
     readonly Queue<IslandNotification> _queue = new();
@@ -57,6 +58,7 @@ public sealed partial class IslandWindow : Window
     public event Action? SettingsRequested;
     public event Action<nint, uint, nint, nint>? Message;
     public nint Handle => _hwnd;
+    internal CalendarService Calendar => _calendar;
 
     public IslandWindow()
     {
@@ -69,9 +71,12 @@ public sealed partial class IslandWindow : Window
         ClipboardView.Attach(_clipboard);
         _countdown = new Countdown(DispatcherQueue);
         TimerView.Attach(_countdown);
+        _calendar = new CalendarService(DispatcherQueue);
+        CalendarView.Attach(_calendar);
+        CalendarView.ConnectRequested += () => SettingsRequested?.Invoke();
         _layers = [(View.Clock, ClockCompact), (View.Media, MediaCompact), (View.TimerSmall, TimerCompact), (View.ClockOpen, ClockExpanded), (View.MediaOpen, MediaExpanded),
-            (View.Clipboard, ClipboardView), (View.Timer, TimerView), (View.Notification, NotificationView)];
-        _tabs = [(Page.Home, HomeTab), (Page.Clipboard, ClipboardTab), (Page.Timer, TimerTab)];
+            (View.Clipboard, ClipboardView), (View.Timer, TimerView), (View.Calendar, CalendarView), (View.Notification, NotificationView)];
+        _tabs = [(Page.Home, HomeTab), (Page.Clipboard, ClipboardTab), (Page.Timer, TimerTab), (Page.Calendar, CalendarTab)];
         _proc = WndProc;
         ConfigureWindow();
         BuildBars();
@@ -96,6 +101,13 @@ public sealed partial class IslandWindow : Window
         {
             Countdown.PlayAlarm();
             Post(new(Text.Timer, Text.TimeUp, Text.Minutes((int)_countdown.Total.TotalMinutes), null, null) { Glyph = "\uE916", Time = AlarmTime, Tapped = Countdown.StopAlarm });
+        };
+        _calendar.Changed += UpdateNextEvent;
+        _calendar.Due += e =>
+        {
+            int minutes = Math.Max(1, (int)Math.Ceiling((e.Start - DateTime.Now).TotalMinutes));
+            string when = $"{Text.InMinutes(minutes)} · {e.Start.ToString("t", System.Globalization.CultureInfo.CurrentCulture)}";
+            Post(new(Text.Calendar, e.Title.Length > 0 ? e.Title : Text.Untitled, e.Place.Length > 0 ? $"{when} · {e.Place}" : when, null, null) { Glyph = "\uE787", Time = ReminderTime });
         };
         Settings.Changed += OnSettingsChanged;
     }
@@ -204,6 +216,7 @@ public sealed partial class IslandWindow : Window
         View.MediaOpen => (380, 198, 36),
         View.Clipboard => (380, 236, 34),
         View.Timer => (320, 178, 34),
+        View.Calendar => (400, 240, 34),
         _ => (380, 84, 32),
     };
 
@@ -214,6 +227,7 @@ public sealed partial class IslandWindow : Window
         {
             Page.Clipboard => View.Clipboard,
             Page.Timer => View.Timer,
+            Page.Calendar => View.Calendar,
             _ => _media.HasMedia ? View.MediaOpen : View.ClockOpen,
         };
         if (_countdown.Active) return View.TimerSmall;
@@ -234,6 +248,7 @@ public sealed partial class IslandWindow : Window
     {
         ClipboardTab.Visibility = Settings.Current.Clipboard ? Visibility.Visible : Visibility.Collapsed;
         TimerTab.Visibility = Settings.Current.Timer || _countdown.Active ? Visibility.Visible : Visibility.Collapsed;
+        CalendarTab.Visibility = Settings.Current.Calendar ? Visibility.Visible : Visibility.Collapsed;
         HomeIcon.Glyph = _media.HasMedia ? "\uE8D6" : "\uE823";
         foreach (var (page, tab) in _tabs) tab.Opacity = page == _page ? 1 : 0.6;
         foreach (var (page, tab) in _tabs) tab.Background = page == _page ? _selectedTab : _plainTab;
@@ -252,6 +267,7 @@ public sealed partial class IslandWindow : Window
         SetResting(IsResting(next));
         ClipboardView.Show(next == View.Clipboard);
         TimerView.Show(next == View.Timer);
+        CalendarView.Show(next == View.Calendar);
         if (next == View.MediaOpen) UpdateProgress();
 
         var to = Shape(next);
@@ -379,6 +395,7 @@ public sealed partial class IslandWindow : Window
         Place();
         UpdateBars();
         _clipboard.Enable(Settings.Current.Clipboard);
+        _calendar.Update();
         if (Settings.Current.ShowNotifications) _notifications.Start(); else _notifications.Stop();
         WindowsBanners.Sync();
     }
@@ -411,6 +428,7 @@ public sealed partial class IslandWindow : Window
         _ready = true;
         Refresh();
         _clipboard.Enable(Settings.Current.Clipboard);
+        _calendar.Update();
         _tick.Start();
         _hoverTimer.Start();
 #if DEBUG
@@ -566,6 +584,7 @@ public sealed partial class IslandWindow : Window
         Name(HomeTab, Text.Home);
         Name(ClipboardTab, Text.Clipboard);
         Name(TimerTab, Text.Timer);
+        Name(CalendarTab, Text.Calendar);
         Name(PreviousButton, Text.Previous);
         Name(NextButton, Text.Next);
         Name(PlayButton, Text.PlayPause);
@@ -579,6 +598,20 @@ public sealed partial class IslandWindow : Window
         _minute = now.Minute;
         ClockSmall.Text = ClockBig.Text = now.ToString("t", System.Globalization.CultureInfo.CurrentCulture);
         DateText.Text = now.ToString(Text.Culture.Name == "tr-TR" ? "d MMMM dddd" : "dddd, MMMM d", Text.Culture);
+        _calendar.Remind();
+        UpdateNextEvent();
+    }
+
+    /// <summary>The next event of the coming day, beside the clock.</summary>
+    void UpdateNextEvent()
+    {
+        var now = DateTime.Now;
+        var next = _calendar.Entries.FirstOrDefault(e => !e.AllDay && e.Start > now && e.Start - now < TimeSpan.FromHours(24));
+        NextEvent.Visibility = next is null ? Visibility.Collapsed : Visibility.Visible;
+        if (next is null) return;
+        string time = next.Start.ToString("t", System.Globalization.CultureInfo.CurrentCulture);
+        NextTime.Text = next.Start.Date == now.Date ? time : $"{Text.Day(next.Start.Date, now)} {time}";
+        NextTitle.Text = next.Title.Length > 0 ? next.Title : Text.Untitled;
     }
 
     async void OnTrackChanged()

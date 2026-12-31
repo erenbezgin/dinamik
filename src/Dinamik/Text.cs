@@ -38,9 +38,31 @@ static class Text
     public static string Resume => T("Sürdür", "Resume");
     public static string Cancel => T("İptal", "Cancel");
 
+    public static string Calendar => T("Takvim", "Calendar");
+    public static string CalendarNoLink => T("Etkinliklerini görmek için takvimini bağla.", "Connect your calendar to see your events.");
+    public static string CalendarLoading => T("Takvim yükleniyor…", "Loading calendar…");
+    public static string CalendarFailed => T("Takvim açılamadı. Bağlantıyı ve interneti kontrol et.", "The calendar could not be opened. Check the link and your connection.");
+    public static string CalendarNothing => T("Yaklaşan etkinlik yok.", "Nothing coming up.");
+    public static string CalendarConnect => T("Takvim bağla", "Connect calendar");
+    public static string CalendarReady(int n) => T($"Bağlı. Yaklaşan etkinlik: {n}", $"Connected. Upcoming events: {n}");
+    public static string CalendarBadLink => T("Bu bir takvim bağlantısı değil. https:// veya webcal:// ile başlamalı.", "That is not a calendar link. It should start with https:// or webcal://.");
+    public static string CalendarPlaceholder => T("Gizli iCal adresi", "Secret iCal address");
+    public static string Untitled => T("Adsız etkinlik", "Untitled event");
+    public static string AllDay => T("Tüm gün", "All day");
+    public static string InMinutes(int n) => T($"{n} dakika sonra", n == 1 ? "In 1 minute" : $"In {n} minutes");
+    public static string Day(DateTime day, DateTime now) => (day.Date - now.Date).Days switch
+    {
+        0 => T("Bugün", "Today"),
+        1 => T("Yarın", "Tomorrow"),
+        _ => day.ToString(Turkish ? "d MMMM dddd" : "dddd, MMMM d", Culture),
+    };
+
     public static string Pages => T("Sayfalar", "Pages");
     public static string ClipboardHint => T("Kopyaladıklarını adada tutar. Diske yazılmaz, Dinamik kapanınca silinir.", "Keeps what you copy in the island. Never saved to disk, gone when Dinamik closes.");
     public static string TimerHint => T("Geri sayım adada görünür, süre dolunca ses çalar.", "The countdown shows in the island and rings when it ends.");
+    public static string CalendarHint => T("Bu ay ve yaklaşan etkinlikler. Başlamadan 10 dakika önce haber verir.", "This month and what is coming up. Tells you 10 minutes before it starts.");
+    public static string CalendarLink => T("Takvim bağlantısı", "Calendar link");
+    public static string CalendarLinkHint => T("Google Takvim: Ayarlar > takvimin > iCal biçiminde gizli adres. Outlook ve iCloud'un yayınlama bağlantısı da olur. Şifreli saklanır.", "Google Calendar: Settings > your calendar > Secret address in iCal format. Outlook and iCloud publishing links work too. Stored encrypted.");
     public static string General => T("Genel", "General");
     public static string Appearance => T("Görünüm", "Appearance");
     public static string StartWithWindows => T("Windows ile başlat", "Start with Windows");

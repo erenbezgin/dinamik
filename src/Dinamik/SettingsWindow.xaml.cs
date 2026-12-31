@@ -8,8 +8,12 @@ namespace Dinamik;
 
 public sealed partial class SettingsWindow : Window
 {
-    public SettingsWindow()
+    readonly CalendarService _calendar;
+    TextBlock? _calendarStatus;
+
+    internal SettingsWindow(CalendarService calendar)
     {
+        _calendar = calendar;
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(TitleArea);
@@ -21,6 +25,8 @@ public sealed partial class SettingsWindow : Window
         int w = Math.Min(work.Width, (int)(620 * dpi / 96)), h = Math.Min(work.Height, (int)(830 * dpi / 96));
         AppWindow.MoveAndResize(new(work.X + (work.Width - w) / 2, work.Y + (work.Height - h) / 2, w, h));
         Build();
+        calendar.Changed += UpdateCalendarStatus;
+        Closed += (_, _) => calendar.Changed -= UpdateCalendarStatus;
         // The first switch takes focus and scrolls itself to the top edge, hiding the heading above it.
         Scroller.Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => Scroller.ChangeView(null, 0, null, true));
     }
@@ -59,6 +65,9 @@ public sealed partial class SettingsWindow : Window
         Header(Text.Pages);
         Row("\uE77F", Text.Clipboard, Text.ClipboardHint, Toggle(s.Clipboard, on => Settings.Update(x => x.Clipboard = on)));
         Row("\uE916", Text.Timer, Text.TimerHint, Toggle(s.Timer, on => Settings.Update(x => x.Timer = on)));
+        Row("\uE787", Text.Calendar, Text.CalendarHint, Toggle(s.Calendar, on => { Settings.Update(x => x.Calendar = on); Build(); }));
+        _calendarStatus = null;
+        if (s.Calendar) CalendarLinkRow();
 
         Header(Text.Appearance);
         var screens = new List<(string, string)> { ("", Text.PrimaryScreen) };
@@ -71,6 +80,39 @@ public sealed partial class SettingsWindow : Window
 
         var version = typeof(App).Assembly.GetName().Version!;
         Panel.Children.Add(new TextBlock { Text = $"Dinamik {version.ToString(3)}", FontSize = 12, Opacity = 0.6, Margin = new Thickness(2, 18, 0, 0) });
+    }
+
+    void CalendarLinkRow()
+    {
+        string saved = CalendarService.Link;
+        var box = new PasswordBox { Password = saved, Width = 190, PlaceholderText = Text.CalendarPlaceholder };
+        void Save()
+        {
+            string text = box.Password.Trim();
+            if (text == saved) return;
+            if (text.Length > 0 && CalendarService.Normalize(text) is not { }) { (_calendarStatus!.Text, _calendarStatus.Visibility) = (Text.CalendarBadLink, Visibility.Visible); return; }
+            saved = text.Length == 0 ? "" : CalendarService.Normalize(text)!;
+            CalendarService.Link = saved;
+        }
+        box.LostFocus += (_, _) => Save();
+        box.KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Enter) Save(); };
+        Row("\uE71B", Text.CalendarLink, Text.CalendarLinkHint, box);
+        _calendarStatus = new TextBlock { FontSize = 12, Opacity = 0.7, Margin = new Thickness(52, 2, 0, 4), TextWrapping = TextWrapping.Wrap };
+        Panel.Children.Add(_calendarStatus);
+        UpdateCalendarStatus();
+    }
+
+    void UpdateCalendarStatus()
+    {
+        if (_calendarStatus is null) return;
+        _calendarStatus.Text = _calendar.Status switch
+        {
+            CalendarService.State.Loading => Text.CalendarLoading,
+            CalendarService.State.Failed => Text.CalendarFailed,
+            CalendarService.State.Ready => Text.CalendarReady(_calendar.Upcoming(DateTime.Now).Count()),
+            _ => "",
+        };
+        _calendarStatus.Visibility = _calendarStatus.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     void Header(string text) => Panel.Children.Add(new TextBlock

@@ -11,6 +11,7 @@
 - **No double notifications:** can hide Windows' own banners. The installer asks, settings can change it, and your previous settings come back when you turn it off, quit or uninstall.
 - **Clipboard:** the text, images and files you copied while Dinamik runs. Click one to copy it again. It is kept in memory only, and copies that password managers mark as private are skipped.
 - **Timer:** pick a length, and the countdown stays visible in the resting island until it rings.
+- **Calendar:** this month, what is coming up, and a notice 10 minutes before an event starts. Paste your calendar's private iCal link (Google, Outlook, iCloud) in settings.
 - **Stays out of the way:** never takes focus, never shows in the taskbar or Alt+Tab, lets clicks through while it is closed, and hides in full screen games and videos.
 - **Settings:** start with Windows, choice of screen, top gap, sound bars, English and Turkish. Right-click the island or use the tray icon.
 
@@ -35,7 +36,7 @@ dotnet run --project src/Dinamik   # run it
 - Measured on a Ryzen laptop at 144 Hz: about 0.04% CPU at rest, 0.5% while music plays, and 110 MB of private memory.
 - Windows only offers its notification event to packaged apps, and listing notifications takes seconds. Dinamik watches Windows' notification store for new ids and then reads the content through the official listener API. The store is undocumented; if its format changes, Dinamik falls back to the slower listing.
 
-Nothing leaves your computer: Dinamik makes no network requests.
+Nothing leaves your computer. Dinamik goes online for one thing only: downloading the calendar link, if you add one. The link is stored encrypted for your Windows user.
 
 ## Known limits
 

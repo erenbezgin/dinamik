@@ -11,6 +11,7 @@
 - **Çift bildirim yok:** Windows'un kendi balonlarını gizleyebilir. Kurulumda sorulur, ayarlardan değiştirilir; kapatınca, çıkınca veya kaldırınca eski ayarların geri gelir.
 - **Pano:** Dinamik açıkken kopyaladığın metinler, görseller ve dosyalar. Birine tıklayınca yeniden kopyalanır. Yalnızca bellekte tutulur, parola yöneticilerinin gizli işaretlediği kopyalar atlanır.
 - **Zamanlayıcı:** süreyi seç, geri sayım küçük adada görünsün, bitince çalsın.
+- **Takvim:** bu ay, yaklaşan etkinlikler ve başlamadan 10 dakika önce haber. Takviminin gizli iCal bağlantısını (Google, Outlook, iCloud) ayarlara yapıştır. Dinamik internete yalnızca bu bağlantıyı indirmek için çıkar; bağlantı şifreli saklanır.
 - **Yoldan çekilir:** odağı çalmaz, görev çubuğunda ve Alt+Tab'da görünmez, kapalıyken tıklamaları alttaki pencereye geçirir, tam ekran oyun ve videolarda gizlenir.
 - **Ayarlar:** Windows ile başlatma, ekran seçimi, üst boşluk, ses çubukları, Türkçe ve İngilizce. Adaya sağ tıkla ya da tepsi simgesini kullan.
 
