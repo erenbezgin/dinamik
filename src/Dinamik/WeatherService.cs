@@ -82,9 +82,12 @@ sealed class WeatherService
     {
         try
         {
-            using var json = await GetAsync($"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(name)}&count=6&language={Text.Culture.TwoLetterISOLanguageName}&format=json");
+            using var json = await GetAsync($"https://geocoding-api.open-meteo.com/v1/search?name={Uri.EscapeDataString(name)}&count=30&language={Text.Culture.TwoLetterISOLanguageName}&format=json");
             if (!json.RootElement.TryGetProperty("results", out var results)) return [];
-            return [.. results.EnumerateArray().Select(r => new Place(
+            // The answer also holds airports, mountains and the like.
+            static bool IsTown(JsonElement r) => r.TryGetProperty("feature_code", out var code) && code.GetString()?.StartsWith("PPL") == true;
+            static long People(JsonElement r) => r.TryGetProperty("population", out var n) && n.TryGetInt64(out long people) ? people : 0;
+            return [.. results.EnumerateArray().Where(IsTown).OrderByDescending(People).Take(6).Select(r => new Place(
                 string.Join(", ", new[] { "name", "admin2", "admin1", "country" }.Select(k => r.TryGetProperty(k, out var v) ? v.GetString() : null).Where(v => !string.IsNullOrEmpty(v)).Distinct()),
                 r.GetProperty("latitude").GetDouble(), r.GetProperty("longitude").GetDouble()))];
         }

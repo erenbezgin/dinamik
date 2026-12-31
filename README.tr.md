@@ -14,7 +14,7 @@
 - **Dosya tepsisi:** dosyaları adanın üstüne sürükle, sonra tek tek ya da hep birlikte geri sürükle. Kopyalama ve paylaşma da var. Dosyalar yerinde kalır; yalnızca web sayfasından alınan görsel gibi kaybolacak olanlar kopyalanır.
 - **Pano:** Dinamik açıkken kopyaladığın metinler, görseller ve dosyalar. Birine tıklayınca yeniden kopyalanır. Yalnızca bellekte tutulur, parola yöneticilerinin gizli işaretlediği kopyalar atlanır.
 - **Zamanlayıcı:** süreyi seç, geri sayım küçük adada görünsün, bitince çalsın.
-- **Takvim:** bu ay, yaklaşan etkinlikler ve başlamadan 10 dakika önce haber. Takviminin gizli iCal bağlantısını (Google, Outlook, iCloud) ayarlara yapıştır. Dinamik internete yalnızca bu bağlantıyı indirmek için çıkar; bağlantı şifreli saklanır.
+- **Takvim:** bu ay, yaklaşan etkinlikler ve başlamadan 10 dakika önce haber. Takviminin gizli iCal bağlantısını (Google, Outlook, iCloud) ayarlara yapıştır. Bağlantı şifreli saklanır.
 - **İndirmeler:** ne kadarı indi, ne hızda iniyor, bitince haber. Chrome, Edge, Firefox, Opera ve Chromium tabanlı diğer tarayıcılarla çalışır.
 - **Kamera ve mikrofon:** birini kullanmaya başlayan uygulamanın adını söyler, kullanım sürdükçe adada yeşil ya da turuncu nokta yanar.
 - **Ses ve parlaklık:** tuşla, fareyle ya da başka bir programla değiştiğinde düzeyi gösterir.
@@ -22,6 +22,7 @@
 - **Hava durumu:** seçtiğin şehir için şimdi, önümüzdeki saatler ve beş gün. Konumun hiç okunmaz, şehir seçmeden internete bağlanılmaz. Veri: [Open-Meteo.com](https://open-meteo.com/).
 - **Temalar:** sekiz hazır renk, Windows rengi ya da kendi rengin, ayarlanabilir saydamlıkla. Ada gibi havada dursun ya da çentik gibi üst kenara yapışsın.
 - **Eklentiler:** istediğin dille kendi kartını yaz. [Nasıl yapılır (İngilizce)](docs/extensions.md)
+- **Kendini günceller:** günde bir kez yeni sürüme bakar, indirilen dosyayı yayımlanan SHA-256 ile karşılaştırır, sen onaylayınca yükler.
 - **Yoldan çekilir:** odağı çalmaz, görev çubuğunda ve Alt+Tab'da görünmez, kapalıyken tıklamaları alttaki pencereye geçirir, tam ekran oyun ve videolarda gizlenir.
 - **Ayarlar:** Windows ile başlatma, ekran seçimi, üst boşluk, ses çubukları, Türkçe ve İngilizce. Adaya sağ tıkla ya da tepsi simgesini kullan.
 

@@ -22,6 +22,7 @@
 - **Weather:** now, the next hours and the next five days for the city you pick. Your location is never read, and nothing is asked before you pick one. Data by [Open-Meteo.com](https://open-meteo.com/).
 - **Themes:** eight colours, the Windows accent colour or any colour of your own, with adjustable transparency. Let it float as an island or hang from the top edge as a notch.
 - **Extensions:** write your own card in any language. [How it works](docs/extensions.md)
+- **Updates itself:** looks for a newer version once a day, checks the download against the published SHA-256 and installs it when you say so.
 - **Stays out of the way:** never takes focus, never shows in the taskbar or Alt+Tab, lets clicks through while it is closed, and hides in full screen games and videos.
 - **Settings:** start with Windows, choice of screen, top gap, sound bars, English and Turkish. Right-click the island or use the tray icon.
 
@@ -46,7 +47,7 @@ dotnet run --project src/Dinamik   # run it
 - Measured on a Ryzen laptop at 144 Hz: about 0.04% CPU at rest, 0.5% while music plays, and 110 MB of private memory.
 - Windows only offers its notification event to packaged apps, and listing notifications takes seconds. Dinamik watches Windows' notification store for new ids and then reads the content through the official listener API. The store is undocumented; if its format changes, Dinamik falls back to the slower listing.
 
-Nothing leaves your computer. Dinamik goes online for one thing only: downloading the calendar link, if you add one. The link is stored encrypted for your Windows user.
+There is no account and no tracking. Dinamik itself goes online for three things only: downloading the calendar link, if you add one (stored encrypted for your Windows user); asking Open-Meteo for the weather, if you pick a city (only the rounded position of that city is sent); and asking GitHub once a day for a newer version, which you can turn off. Extensions you turn on are programs of their own and may do more.
 
 ## Known limits
 

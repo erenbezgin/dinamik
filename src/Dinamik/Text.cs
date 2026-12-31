@@ -82,6 +82,19 @@ static class Text
     public static string Like => T("Favorilere ekle", "Add to favourites");
     public static string Unlike => T("Favorilerden çıkar", "Remove from favourites");
 
+    public static string Updates => T("Güncellemeler", "Updates");
+    public static string UpdatesHint => T("Günde bir kez GitHub'a yeni sürüm var mı diye bakar. Sen onaylamadan bir şey yüklenmez.", "Asks GitHub once a day for a newer version. Nothing is installed until you say so.");
+    public static string UpdateCheck => T("Şimdi denetle", "Check now");
+    public static string UpdateChecking => T("Denetleniyor…", "Checking…");
+    public static string UpdateNone => T("En yeni sürümü kullanıyorsun.", "You have the newest version.");
+    public static string UpdateFound(Version v) => T($"Dinamik {v} hazır", $"Dinamik {v} is available");
+    public static string UpdateTap => T("Yüklemek için tıkla", "Click to install");
+    public static string UpdateInstall => T("Yükle", "Install");
+    public static string UpdateOpen => T("Sayfasını aç", "Open its page");
+    public static string UpdateDownloading(string percent) => T($"İndiriliyor… {percent}", $"Downloading… {percent}");
+    public static string UpdateCheckFailed => T("Denetlenemedi. İnternet bağlantını kontrol et.", "Could not check. Check your internet connection.");
+    public static string UpdateFailed => T("Yüklenemedi. Yeniden dene.", "Could not install. Try again.");
+
     public static string Extensions => T("Eklentiler", "Extensions");
     public static string ExtensionsHint => T("Eklenti, bilgisayarında senin yetkilerinle çalışan bir programdır. Yalnızca güvendiklerini aç.", "An extension is a program that runs on your computer with your rights. Turn on only those you trust.");
     public static string ExtensionSlow => T("Zamanında yanıt vermedi", "Did not answer in time");

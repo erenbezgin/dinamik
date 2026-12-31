@@ -44,6 +44,8 @@ public sealed partial class IslandWindow : Window
     readonly (View View, FrameworkElement Layer)[] _layers;
     readonly Tray _tray = new();
     readonly Favorites _favorites = new();
+    readonly Updater _updater = new(typeof(App).Assembly.GetName().Version!);
+    internal Updater Updater => _updater;
     readonly ExtensionService _extensions;
     internal ExtensionService Extensions => _extensions;
     readonly List<(IIslandPage Page, Button Tab)> _pages = [];
@@ -110,6 +112,7 @@ public sealed partial class IslandWindow : Window
         _power.GadgetConnected += g => { if (!_hidden) Post(new(Text.Connected, g.Name, g.Battery is { } b ? $"{Text.Battery}: {(b / 100.0).ToString("P0", Text.Culture)}" : "", null, null) { Glyph = "\uE702", Time = SensorTime }); };
         var weatherPage = new WeatherPage(new WeatherService());
         weatherPage.ChooseRequested += () => SettingsRequested?.Invoke();
+        _updater.Discovered += r => { if (!_hidden) Post(new(Text.Updates, Text.UpdateFound(r.Version), Text.UpdateTap, null, null) { Glyph = "\uE896", Tapped = () => SettingsRequested?.Invoke() }); };
         _extensions = new ExtensionService(DispatcherQueue);
         _extensions.Changed += () => { if (_ready) Refresh(); };
         _extensions.Notified += (x, text) => { if (!_hidden) Post(new(x.Name, text, "", null, null) { Glyph = x.Glyph, Time = SensorTime }); };
@@ -504,6 +507,7 @@ public sealed partial class IslandWindow : Window
         UpdateClock();
         CheckForeground();
         if (Settings.Current.System) _power.Check();
+        if (Settings.Current.Updates) _updater.Tick();
         if (_hidden) return;
         if (_view == View.MediaOpen) UpdateProgress();
         if (_note is not null && !_hover && DateTime.UtcNow > _noteUntil) { _note = null; NextNotification(); }

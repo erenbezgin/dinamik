@@ -10,11 +10,14 @@ public sealed partial class SettingsWindow : Window
 {
     readonly CalendarService _calendar;
     readonly ExtensionService _extensions;
+    readonly Updater _updater;
+    readonly TextBlock _updateStatus = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 330 };
+    readonly Button _updateButton = new();
     TextBlock? _calendarStatus;
 
-    internal SettingsWindow(CalendarService calendar, ExtensionService extensions)
+    internal SettingsWindow(CalendarService calendar, ExtensionService extensions, Updater updater)
     {
-        (_calendar, _extensions) = (calendar, extensions);
+        (_calendar, _extensions, _updater) = (calendar, extensions, updater);
         extensions.Reload();
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
@@ -28,7 +31,13 @@ public sealed partial class SettingsWindow : Window
         AppWindow.MoveAndResize(new(work.X + (work.Width - w) / 2, work.Y + (work.Height - h) / 2, w, h));
         Build();
         calendar.Changed += UpdateCalendarStatus;
-        Closed += (_, _) => calendar.Changed -= UpdateCalendarStatus;
+        updater.Changed += ShowUpdate;
+        _updateButton.Click += OnUpdate;
+        Closed += (_, _) =>
+        {
+            calendar.Changed -= UpdateCalendarStatus;
+            updater.Changed -= ShowUpdate;
+        };
         // The first switch takes focus and scrolls itself to the top edge, hiding the heading above it.
         Scroller.Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => Scroller.ChangeView(null, 0, null, true));
     }
@@ -63,6 +72,11 @@ public sealed partial class SettingsWindow : Window
             Settings.Update(x => x.Language = v);
             DispatcherQueue.TryEnqueue(Build);
         }));
+
+        Row("\uE895", Text.Updates, Text.UpdatesHint, Toggle(s.Updates, on => Settings.Update(x => x.Updates = on)));
+        (_updateButton.Parent as Panel)?.Children.Clear();
+        Panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Margin = new Thickness(34, 0, 0, 4), Children = { _updateButton, _updateStatus } });
+        ShowUpdate();
 
         Header(Text.Pages);
         Row("\uE71D", Text.Shortcuts, Text.ShortcutsHint, Toggle(s.Shortcuts, on => Settings.Update(x => x.Shortcuts = on)));
@@ -150,6 +164,30 @@ public sealed partial class SettingsWindow : Window
             box.Text = place.Name.Split(',')[0];
         };
         return box;
+    }
+
+    void ShowUpdate()
+    {
+        var (state, found) = (_updater.State, _updater.Found);
+        bool canInstall = found is not null;
+        _updateButton.IsEnabled = state is not (UpdateState.Checking or UpdateState.Downloading);
+        _updateButton.Content = canInstall ? Updater.Installed ? Text.UpdateInstall : Text.UpdateOpen : Text.UpdateCheck;
+        _updateStatus.Text = state switch
+        {
+            UpdateState.Checking => Text.UpdateChecking,
+            UpdateState.Current => Text.UpdateNone,
+            UpdateState.Found => Text.UpdateFound(found!.Version),
+            UpdateState.Downloading => Text.UpdateDownloading(_updater.Progress.ToString("P0", Text.Culture)),
+            UpdateState.Failed => found is null ? Text.UpdateCheckFailed : Text.UpdateFailed,
+            _ => "",
+        };
+    }
+
+    async void OnUpdate(object sender, RoutedEventArgs e)
+    {
+        if (_updater.Found is null) await _updater.CheckAsync();
+        else if (Updater.Installed) await _updater.InstallAsync();
+        else Shell.Open(_updater.Found.Page);
     }
 
     void CalendarLinkRow()

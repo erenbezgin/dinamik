@@ -31,6 +31,8 @@ sealed class Settings
     public bool Levels { get; set; } = true;
     /// <summary>Encrypted; see <see cref="CalendarService.Link"/>.</summary>
     public string CalendarLink { get; set; } = "";
+    /// <summary>Look for a newer version once a day.</summary>
+    public bool Updates { get; set; } = true;
     public int TopGap { get; set; } = 8;
     /// <summary>One of <see cref="Dinamik.Theme"/>'s names; empty is black.</summary>
     public string Theme { get; set; } = "";
