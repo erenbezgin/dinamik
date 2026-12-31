@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Media;
 
 namespace Dinamik.Pages;
 
-public sealed partial class DownloadsPage : UserControl
+public sealed partial class DownloadsPage : UserControl, IIslandPage
 {
     public const int RowHeight = 48;
     static readonly SolidColorBrush Dim = new(Windows.UI.Color.FromArgb(160, 255, 255, 255)), Blue = new(Windows.UI.Color.FromArgb(255, 10, 132, 255)), Dark = new(Windows.UI.Color.FromArgb(255, 44, 44, 46));
@@ -12,6 +12,12 @@ public sealed partial class DownloadsPage : UserControl
     readonly List<(Border Badge, TextBlock Name, TextBlock State)> _rows = [];
     DownloadService? _downloads;
     bool _shown;
+
+    public string Id => "Downloads";
+    public string Title => Dinamik.Text.Downloads;
+    public string Glyph => "\uE896";
+    public bool Available => _downloads?.Items.Count > 0;
+    public (double W, double H) Size => (360, 58 + RowHeight * Math.Clamp(_downloads?.Items.Count ?? 1, 1, 3));
 
     public DownloadsPage() => InitializeComponent();
 

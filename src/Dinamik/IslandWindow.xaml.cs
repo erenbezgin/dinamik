@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Microsoft.UI.Xaml.Shapes;
+using Dinamik.Pages;
 
 namespace Dinamik;
 
@@ -21,11 +22,11 @@ namespace Dinamik;
 /// </summary>
 public sealed partial class IslandWindow : Window
 {
-    enum View { Clock, Media, TimerSmall, DownloadSmall, ClockOpen, MediaOpen, Clipboard, Timer, Calendar, Downloads, Notification }
-    enum Page { Home, Clipboard, Timer, Calendar, Downloads }
+    enum View { Clock, Media, TimerSmall, DownloadSmall, ClockOpen, MediaOpen, Page, Notification }
 
-    const double CanvasW = 460, CanvasH = 264;
-    const int OpenTicks = 5, CloseTicks = 2; // of 80 ms each
+    const double CanvasW = 560, CanvasH = 280;
+    const int OpenTicks = 5, CloseTicks = 2, DragTicks = 3; // of 80 ms each
+    const int OfferTime = 700;
     static readonly TimeSpan NotificationTime = TimeSpan.FromSeconds(5), AlarmTime = TimeSpan.FromSeconds(20), ReminderTime = TimeSpan.FromSeconds(12), SensorTime = TimeSpan.FromSeconds(3), PausedMediaTime = TimeSpan.FromMinutes(2);
 
     readonly nint _hwnd;
@@ -39,7 +40,12 @@ public sealed partial class IslandWindow : Window
     readonly DownloadService _downloads;
     readonly SensorService _sensors;
     readonly (View View, FrameworkElement Layer)[] _layers;
-    readonly (Page Page, Button Tab)[] _tabs;
+    readonly Tray _tray = new();
+    readonly List<(IIslandPage Page, Button Tab)> _pages = [];
+    readonly TrayPage _trayPage;
+    DropTarget _drop = null!;
+    readonly TimerPage _timerPage = new();
+    readonly DownloadsPage _downloadsPage = new();
     readonly Queue<IslandNotification> _queue = new();
     readonly bool _animate = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
 
@@ -49,9 +55,11 @@ public sealed partial class IslandWindow : Window
 
     View? _view;
     (double W, double H, double R)? _size;
-    Page _page;
+    IIslandPage? _open, _last; // the chosen page, null being home, and the one last drawn
     bool _ready, _hover, _hidden;
-    int _changing;
+    int _changing, _dragTicks;
+    bool _pressedOutside;
+    long _offered;
     bool _dotShown;
     bool _resting, _clickedThrough;
     double _scale = 1;
@@ -72,18 +80,21 @@ public sealed partial class IslandWindow : Window
         _media = new MediaService(DispatcherQueue);
         _notifications = new NotificationService(DispatcherQueue);
         _clipboard = new ClipboardHistory(this);
-        ClipboardView.Attach(_clipboard);
+        _tray.Load();
+        var clipboardPage = new ClipboardPage();
+        clipboardPage.Attach(_clipboard);
         _countdown = new Countdown(DispatcherQueue);
-        TimerView.Attach(_countdown);
+        _timerPage.Attach(_countdown);
         _calendar = new CalendarService(DispatcherQueue);
-        CalendarView.Attach(_calendar);
-        CalendarView.ConnectRequested += () => SettingsRequested?.Invoke();
+        var calendarPage = new CalendarPage();
+        calendarPage.Attach(_calendar);
+        calendarPage.ConnectRequested += () => SettingsRequested?.Invoke();
         _downloads = new DownloadService(DispatcherQueue);
-        DownloadsView.Attach(_downloads);
+        _downloadsPage.Attach(_downloads);
+        _trayPage = new TrayPage(_tray, _clipboard, _hwnd);
         _sensors = new SensorService(DispatcherQueue);
-        _layers = [(View.Clock, ClockCompact), (View.Media, MediaCompact), (View.TimerSmall, TimerCompact), (View.DownloadSmall, DownloadCompact), (View.ClockOpen, ClockExpanded), (View.MediaOpen, MediaExpanded),
-            (View.Clipboard, ClipboardView), (View.Timer, TimerView), (View.Calendar, CalendarView), (View.Downloads, DownloadsView), (View.Notification, NotificationView)];
-        _tabs = [(Page.Home, HomeTab), (Page.Clipboard, ClipboardTab), (Page.Timer, TimerTab), (Page.Calendar, CalendarTab), (Page.Downloads, DownloadsTab)];
+        _layers = [(View.Clock, ClockCompact), (View.Media, MediaCompact), (View.TimerSmall, TimerCompact), (View.DownloadSmall, DownloadCompact), (View.ClockOpen, ClockExpanded), (View.MediaOpen, MediaExpanded), (View.Notification, NotificationView)];
+        foreach (var page in new IIslandPage[] { _trayPage, clipboardPage, _timerPage, calendarPage, _downloadsPage }) AddPage(page);
         _proc = WndProc;
         ConfigureWindow();
         BuildBars();
@@ -123,7 +134,7 @@ public sealed partial class IslandWindow : Window
         };
         _downloads.Finished += path =>
         {
-            if (!_hidden) Post(new(Text.DownloadDone, System.IO.Path.GetFileName(path), Text.ShowInFolder, null, null) { Glyph = "\uE896", Tapped = () => Explore($"/select,\"{path}\"") });
+            if (!_hidden) Post(new(Text.DownloadDone, System.IO.Path.GetFileName(path), Text.ShowInFolder, null, null) { Glyph = "\uE896", Tapped = () => Shell.Explore($"/select,\"{path}\"") });
         };
         _sensors.Changed += OnSensorsChanged;
         _sensors.Started += use => { if (!_hidden) ShowSensor(use); };
@@ -146,6 +157,7 @@ public sealed partial class IslandWindow : Window
         var presenter = (OverlappedPresenter)AppWindow.Presenter;
         presenter.SetBorderAndTitleBar(false, false);
         presenter.IsResizable = false;
+        presenter.IsAlwaysOnTop = true;
 
         long ex = Native.GetWindowLong(_hwnd, Native.GWL_EXSTYLE);
         Native.SetWindowLong(_hwnd, Native.GWL_EXSTYLE, (nint)((ex | Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE | Native.WS_EX_LAYERED) & ~Native.WS_EX_APPWINDOW));
@@ -231,12 +243,9 @@ public sealed partial class IslandWindow : Window
         View.Media => (236 + DotRoom, 34, 17),
         View.TimerSmall => ((_countdown.Left.TotalHours >= 1 ? 124 : 104) + DotRoom, 34, 17),
         View.DownloadSmall => (124 + DotRoom, 34, 17),
-        View.ClockOpen => (300, 128, 34),
-        View.MediaOpen => (380, 198, 36),
-        View.Clipboard => (380, 236, 34),
-        View.Timer => (320, 178, 34),
-        View.Calendar => (400, 240, 34),
-        View.Downloads => (360, 58 + Pages.DownloadsPage.RowHeight * Math.Clamp(_downloads.Items.Count, 1, 3), 34),
+        View.ClockOpen => (Math.Max(300, TabsWidth), 128, 34),
+        View.MediaOpen => (Math.Max(380, TabsWidth), 198, 36),
+        View.Page => (Math.Max(_open!.Size.W, TabsWidth), _open.Size.H, 34),
         _ => (380, 84, 32),
     };
 
@@ -246,14 +255,7 @@ public sealed partial class IslandWindow : Window
     View Wanted()
     {
         if (_note is not null) return View.Notification;
-        if (_hover) return _page switch
-        {
-            Page.Clipboard => View.Clipboard,
-            Page.Timer => View.Timer,
-            Page.Calendar => View.Calendar,
-            Page.Downloads when _downloads.Items.Count > 0 => View.Downloads,
-            _ => _media.HasMedia ? View.MediaOpen : View.ClockOpen,
-        };
+        if (_hover) return _open is not null ? View.Page : _media.HasMedia ? View.MediaOpen : View.ClockOpen;
         if (_countdown.Active) return View.TimerSmall;
         if (_downloads.Active && !_media.Playing) return View.DownloadSmall;
         bool stale = !_media.Playing && DateTime.UtcNow - _media.PausedAt > PausedMediaTime;
@@ -263,23 +265,51 @@ public sealed partial class IslandWindow : Window
     static bool IsResting(View v) => v is View.Clock or View.Media or View.TimerSmall or View.DownloadSmall;
     static bool IsOpen(View v) => !IsResting(v) && v != View.Notification;
 
-    void OnTab(object sender, RoutedEventArgs e)
+    void AddPage(IIslandPage page)
     {
-        _page = Enum.Parse<Page>((string)((Button)sender).Tag);
+        var element = (FrameworkElement)page;
+        element.VerticalAlignment = VerticalAlignment.Top;
+        element.HorizontalAlignment = HorizontalAlignment.Center;
+        PageHost.Children.Add(element);
+        var tab = new Button { Style = (Style)Root.Resources["Tab"], Content = new FontIcon { Glyph = page.Glyph, FontSize = 15 } };
+        tab.Click += (_, _) => Open(page);
+        Tabs.Children.Insert(1 + _pages.Count, tab);
+        _pages.Add((page, tab));
+    }
+
+    void Open(IIslandPage? page)
+    {
+        _open = page;
         Refresh();
     }
 
+    void OnHome(object sender, RoutedEventArgs e) => Open(null);
+
+    /// <summary>Turning the wheel over the tabs walks through the pages.</summary>
+    void OnTabsWheel(object sender, PointerRoutedEventArgs e)
+    {
+        List<IIslandPage?> all = [null, .. _pages.Where(p => p.Page.Available).Select(p => p.Page)];
+        int step = e.GetCurrentPoint(Tabs).Properties.MouseWheelDelta < 0 ? 1 : -1;
+        Open(all[Math.Clamp(all.IndexOf(_open) + step, 0, all.Count - 1)]);
+        e.Handled = true;
+    }
+
+    /// <summary>What the tab strip needs, so a page is never narrower than it.</summary>
+    double TabsWidth => 38 * (2 + _pages.Count(p => p.Page.Available) + (_sensors.InUse.Count > 0 ? 1 : 0)) + 26;
+
     void UpdateTabs()
     {
-        ClipboardTab.Visibility = Settings.Current.Clipboard ? Visibility.Visible : Visibility.Collapsed;
-        TimerTab.Visibility = Settings.Current.Timer || _countdown.Active ? Visibility.Visible : Visibility.Collapsed;
-        CalendarTab.Visibility = Settings.Current.Calendar ? Visibility.Visible : Visibility.Collapsed;
-        DownloadsTab.Visibility = _downloads.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (_page == Page.Downloads && _downloads.Items.Count == 0) _page = Page.Home;
+        if (_open?.Available == false) _open = null;
         SensorButton.Visibility = _sensors.InUse.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         HomeIcon.Glyph = _media.HasMedia ? "\uE8D6" : "\uE823";
-        foreach (var (page, tab) in _tabs) tab.Opacity = page == _page ? 1 : 0.6;
-        foreach (var (page, tab) in _tabs) tab.Background = page == _page ? _selectedTab : _plainTab;
+        Mark(HomeTab, _open is null);
+        foreach (var (page, tab) in _pages)
+        {
+            tab.Visibility = page.Available ? Visibility.Visible : Visibility.Collapsed;
+            Mark(tab, page == _open);
+        }
+
+        void Mark(Button tab, bool selected) => (tab.Opacity, tab.Background) = (selected ? 1 : 0.6, selected ? _selectedTab : _plainTab);
     }
 
     readonly SolidColorBrush _selectedTab = new(Windows.UI.Color.FromArgb(38, 255, 255, 255)), _plainTab = new(Microsoft.UI.Colors.Transparent);
@@ -289,16 +319,18 @@ public sealed partial class IslandWindow : Window
         if (!_ready) return;
         if (_hover) UpdateTabs();
         var next = Wanted();
-        if (next == _view && Shape(next) == _size) return;
+        var page = next == View.Page ? _open : null;
+        bool same = next == _view && page == _last;
+        if (same && Shape(next) == _size) return;
         var last = _view;
         var from = _size ?? Shape(next);
-        _view = next;
+        (_view, _last) = (next, page);
         _size = Shape(next);
         SetResting(IsResting(next));
-        ClipboardView.Show(next == View.Clipboard);
-        TimerView.Show(next == View.Timer);
-        CalendarView.Show(next == View.Calendar);
-        DownloadsView.Show(next == View.Downloads);
+        if (next == View.ClockOpen) ClockExpanded.Width = _size.Value.W;
+        if (next == View.MediaOpen) MediaExpanded.Width = _size.Value.W;
+        if (page is FrameworkElement element) (element.Width, element.Height) = (page.Size.W, page.Size.H - PageHost.Margin.Top);
+        foreach (var (p, _) in _pages) p.Show(p == page);
         if (next == View.MediaOpen) UpdateProgress();
 
         var to = Shape(next);
@@ -311,8 +343,9 @@ public sealed partial class IslandWindow : Window
         MoveShape(to, growing, last is null);
         MoveMediaParts(next, growing, last is null);
         MoveDot(next, growing);
-        if (last == next) return; // same content, only more or less room
+        if (same) return; // same content, only more or less room
         foreach (var (view, layer) in _layers) Fade(layer, next == view);
+        foreach (var (p, _) in _pages) Fade((FrameworkElement)p, p == page);
         Fade(Tabs, IsOpen(next), false);
         UpdateBars();
     }
@@ -326,15 +359,44 @@ public sealed partial class IslandWindow : Window
         const int LeftButton = 1, RightButton = 2;
         bool clicked = ((Native.GetAsyncKeyState(LeftButton) | Native.GetAsyncKeyState(RightButton)) & 0x8001) != 0;
         bool inside = CursorInside();
-        if (!inside) _clickedThrough = false;
+        bool down = (Native.GetAsyncKeyState(LeftButton) & 0x8000) != 0;
+        if (!inside) (_clickedThrough, _pressedOutside, _dragTicks) = (false, down, 0);
+        else if (_resting && down && _pressedOutside && !_clickedThrough && Settings.Current.Tray)
+        {
+            // Something is being dragged onto the island, though it may turn out to be a text selection.
+            if (++_dragTicks >= DragTicks) OfferDrop();
+            return;
+        }
         else if (clicked && _resting) _clickedThrough = true;
+        if (_offered != 0 && Environment.TickCount64 - _offered > OfferTime)
+        {
+            _offered = 0; // no files arrived
+            (_hover, _clickedThrough, _changing) = (false, true, 0);
+            Refresh();
+            return;
+        }
+
+        if (_offered != 0) Native.NudgeMouse();
 
         bool wanted = inside && (_hover || (!_clickedThrough && !CoveredAtCursor()));
         if (wanted == _hover) { _changing = 0; return; }
         if (++_changing < (wanted && _resting ? OpenTicks : CloseTicks)) return;
         _changing = 0;
         _hover = wanted;
-        if (wanted) _page = _view switch { View.TimerSmall => Page.Timer, View.DownloadSmall => Page.Downloads, _ => Page.Home }; // open what the resting island shows
+        if (wanted) _open = _view switch { View.TimerSmall => _timerPage, View.DownloadSmall => _downloadsPage, _ => null }; // open what the resting island shows
+        Refresh();
+    }
+
+    /// <summary>
+    /// A resting island is invisible to drag and drop, so it opens when something is dragged over it and closes again
+    /// if that was not a file.
+    /// </summary>
+    void OfferDrop()
+    {
+        _dragTicks = 0;
+        if (Native.IsMovingWindow() || CoveredAtCursor()) { _clickedThrough = true; return; }
+        _offered = Environment.TickCount64;
+        (_hover, _open) = (true, _trayPage);
         Refresh();
     }
 
@@ -362,6 +424,7 @@ public sealed partial class IslandWindow : Window
         long ex = Native.GetWindowLong(_hwnd, Native.GWL_EXSTYLE);
         ex = resting ? ex | Native.WS_EX_TRANSPARENT : ex & ~Native.WS_EX_TRANSPARENT;
         Native.SetWindowLong(_hwnd, Native.GWL_EXSTYLE, (nint)ex);
+        if (!resting) ClearSurface(); // lost when another program takes a picture of the window
     }
 
     /// <summary>
@@ -412,7 +475,11 @@ public sealed partial class IslandWindow : Window
             UpdateBars();
             Native.ShowWindow(_hwnd, full ? Native.SW_HIDE : Native.SW_SHOWNOACTIVATE);
         }
-        if (fg != _lastForeground && fg != _hwnd && !full)
+        bool lost = (Native.GetWindowLong(_hwnd, Native.GWL_EXSTYLE) & Native.WS_EX_TOPMOST) == 0;
+#if DEBUG
+        if (lost) Log.Write(new InvalidOperationException("The island was no longer on top."));
+#endif
+        if ((lost || (fg != _lastForeground && fg != _hwnd)) && !full)
         {
             // Another always-on-top window may have been raised over the island.
             _lastForeground = fg;
@@ -451,7 +518,7 @@ public sealed partial class IslandWindow : Window
         shape.Shapes.Add(line);
         ElementCompositionPreview.SetElementChildVisual(OutlineHost, shape);
 
-        foreach (var layer in _layers.Select(l => l.Layer).Concat([Tabs, Cover, Bars, SensorDot]))
+        foreach (var layer in _layers.Select(l => l.Layer).Concat(_pages.Select(p => (FrameworkElement)p.Page)).Concat([Tabs, Cover, Bars, SensorDot]))
         {
             ElementCompositionPreview.SetIsTranslationEnabled(layer, true);
             var v = ElementCompositionPreview.GetElementVisual(layer);
@@ -459,6 +526,13 @@ public sealed partial class IslandWindow : Window
             layer.IsHitTestVisible = false;
         }
         UpdateClock(true);
+        _drop = new DropTarget(_hwnd) { Accepts = () => Settings.Current.Tray && !DragSource.Active };
+        _drop.Over += () =>
+        {
+            _offered = 0;
+            if (_open is not TrayPage) Open(_trayPage);
+        };
+        _drop.Dropped += _tray.Add;
         _ready = true;
         Refresh();
         _clipboard.Enable(Settings.Current.Clipboard);
@@ -469,7 +543,7 @@ public sealed partial class IslandWindow : Window
         _hoverTimer.Start();
 #if DEBUG
         // DINAMIK_PAGE=Clipboard keeps that page open without the mouse, for screenshots.
-        if (Enum.TryParse(Environment.GetEnvironmentVariable("DINAMIK_PAGE"), out Page pinned)) { _hoverTimer.Stop(); _hover = true; _page = pinned; Refresh(); }
+        if (Environment.GetEnvironmentVariable("DINAMIK_PAGE") is { Length: > 0 } id && (id == "Home" || _pages.Exists(p => p.Page.Id == id))) { _hoverTimer.Stop(); _hover = true; Open(_pages.Find(p => p.Page.Id == id).Page); }
 #endif
         _ = StartServicesAsync();
     }
@@ -631,10 +705,7 @@ public sealed partial class IslandWindow : Window
         void Name(DependencyObject o, string s) { AutomationProperties.SetName(o, s); }
         Name(SettingsButton, Text.Settings_);
         Name(HomeTab, Text.Home);
-        Name(ClipboardTab, Text.Clipboard);
-        Name(TimerTab, Text.Timer);
-        Name(CalendarTab, Text.Calendar);
-        Name(DownloadsTab, Text.Downloads);
+        foreach (var (page, tab) in _pages) Name(tab, page.Title);
         Name(PreviousButton, Text.Previous);
         Name(NextButton, Text.Next);
         Name(PlayButton, Text.PlayPause);
@@ -783,13 +854,7 @@ public sealed partial class IslandWindow : Window
         if (_note is not { } n) return;
         _note = null;
         n.Tapped?.Invoke();
-        if (!string.IsNullOrEmpty(n.AppId)) Explore($"\"shell:AppsFolder\\{n.AppId}\"");
+        if (!string.IsNullOrEmpty(n.AppId)) Shell.Explore($"\"shell:AppsFolder\\{n.AppId}\"");
         NextNotification();
-    }
-
-    static void Explore(string arguments)
-    {
-        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", arguments) { UseShellExecute = false }); }
-        catch (Exception e) { Log.Write(e); }
     }
 }

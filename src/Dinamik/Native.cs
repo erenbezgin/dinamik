@@ -71,6 +71,31 @@ static class Native
     [DllImport("gdi32")] public static extern bool DeleteDC(nint dc);
     [DllImport("gdi32")] public static extern nint CreateDIBSection(nint dc, in BITMAPINFOHEADER info, uint usage, out nint bits, nint section, uint offset);
     [DllImport("gdi32")] public static extern nint SelectObject(nint dc, nint obj);
+    [StructLayout(LayoutKind.Sequential)] struct GUITHREADINFO { public int Size, Flags; public nint Active, Focus, Capture, MenuOwner, MoveSize, Caret; public RECT CaretRect; }
+    [DllImport("user32")] static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
+
+    /// <summary>True while the user drags or resizes a window.</summary>
+    public static bool IsMovingWindow()
+    {
+        var info = new GUITHREADINFO { Size = Marshal.SizeOf<GUITHREADINFO>() };
+        return GetGUIThreadInfo(0, ref info) && (info.Flags & 2) != 0;
+    }
+
+    [DllImport("user32")] static extern void mouse_event(uint flags, int x, int y, int data, nint extra);
+    /// <summary>The window of that thread which has captured the mouse, if any.</summary>
+    public static nint CaptureOf(uint thread)
+    {
+        var info = new GUITHREADINFO { Size = Marshal.SizeOf<GUITHREADINFO>() };
+        return GetGUIThreadInfo(thread, ref info) ? info.Capture : 0;
+    }
+
+    [DllImport("user32")] public static extern bool ScreenToClient(nint hwnd, ref POINT p);
+    [DllImport("user32", EntryPoint = "PostMessageW")] public static extern bool PostMessage(nint hwnd, uint msg, nint wp, nint lp);
+
+    static int _nudge = 1;
+    /// <summary>Moves the mouse one pixel to and fro, so that a drag held still notices the window that opened under it.</summary>
+    public static void NudgeMouse() => mouse_event(1, _nudge = -_nudge, 0, 0, 0);
+
     [DllImport("user32")] public static extern nint GetForegroundWindow();
     [DllImport("user32")] public static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32")] public static extern bool IsZoomed(nint hwnd);

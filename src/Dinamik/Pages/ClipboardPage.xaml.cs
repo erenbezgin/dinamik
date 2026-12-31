@@ -7,12 +7,18 @@ using Microsoft.UI.Xaml.Media.Imaging;
 namespace Dinamik.Pages;
 
 /// <summary>What was copied, newest first. Clicking an item copies it again.</summary>
-public sealed partial class ClipboardPage : UserControl
+public sealed partial class ClipboardPage : UserControl, IIslandPage
 {
     const int PreviewLength = 160;
     ClipboardHistory? _history;
     ClipItem? _copied;
     bool _shown;
+
+    public string Id => "Clipboard";
+    public string Title => Dinamik.Text.Clipboard;
+    public string Glyph => "\uE77F";
+    public bool Available => Settings.Current.Clipboard;
+    public (double W, double H) Size => (380, 236);
 
     public ClipboardPage() => InitializeComponent();
 
@@ -53,9 +59,9 @@ public sealed partial class ClipboardPage : UserControl
         content.ColumnDefinitions.Add(new() { Width = new GridLength(32) });
         content.ColumnDefinitions.Add(new());
         var picture = new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 58, 58, 60)) };
-        if (item == _copied) picture.Child = Glyph("\uE73E");
+        if (item == _copied) picture.Child = IconOf("\uE73E");
         else if (item.IsImage) _ = LoadAsync(picture, item);
-        else picture.Child = Glyph(item.IsFiles ? "\uE8A5" : "\uE8D2");
+        else picture.Child = IconOf(item.IsFiles ? "\uE8A5" : "\uE8D2");
         var text = new TextBlock { Text = item == _copied ? Dinamik.Text.Copied : item.IsImage ? $"{Dinamik.Text.Image}  {preview}" : preview, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(text, 1);
         content.Children.Add(picture);
@@ -83,7 +89,7 @@ public sealed partial class ClipboardPage : UserControl
         return new Grid { Children = { copy, remove } };
     }
 
-    static FontIcon Glyph(string glyph) => new() { Glyph = glyph, FontSize = 15 };
+    static FontIcon IconOf(string glyph) => new() { Glyph = glyph, FontSize = 15 };
 
     static async Task LoadAsync(Border target, ClipItem item)
     {
@@ -94,7 +100,7 @@ public sealed partial class ClipboardPage : UserControl
             await image.SetSourceAsync(stream);
             target.Background = new ImageBrush { ImageSource = image, Stretch = Stretch.UniformToFill };
         }
-        catch (Exception e) { Log.Write(e); target.Child = Glyph("\uEB9F"); }
+        catch (Exception e) { Log.Write(e); target.Child = IconOf("\uEB9F"); }
     }
 
     void OnClear(object sender, RoutedEventArgs e) => _history?.Clear();

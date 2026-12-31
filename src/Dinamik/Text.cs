@@ -72,6 +72,12 @@ static class Text
 
     public static string SensorOn(Sensor s) => s == Sensor.Camera ? T("Kamera kullanılıyor", "Camera in use") : T("Mikrofon kullanılıyor", "Microphone in use");
 
+    public static string Tray => T("Dosya tepsisi", "File tray");
+    public static string TrayEmpty => T("Dosyaları buraya bırak", "Drop files here");
+    public static string Files(int n) => T($"{n} öğe", n == 1 ? "1 item" : $"{n} items");
+    public static string Missing => T("Bulunamadı", "Not found");
+    public static string Share => T("Paylaş", "Share");
+
     public static string Pages => T("Sayfalar", "Pages");
     public static string ClipboardHint => T("Kopyaladıklarını adada tutar. Diske yazılmaz, Dinamik kapanınca silinir.", "Keeps what you copy in the island. Never saved to disk, gone when Dinamik closes.");
     public static string TimerHint => T("Geri sayım adada görünür, süre dolunca ses çalar.", "The countdown shows in the island and rings when it ends.");
@@ -81,6 +87,7 @@ static class Text
     public static string DownloadsHint => T("İndirilenler klasörüne inen dosyaların miktarı ve hızı.", "Amount and speed of files arriving in your Downloads folder.");
     public static string Sensors => T("Kamera ve mikrofon uyarısı", "Camera and microphone notice");
     public static string SensorsHint => T("Biri kullanılınca hangi uygulama olduğunu söyler, kullanım sürdükçe adada nokta yanar. Yeşil kamera, turuncu mikrofon.", "Names the app when one is used and keeps a dot in the island meanwhile. Green is the camera, orange the microphone.");
+    public static string TrayHint => T("Dosyaları adanın üstüne sürükle, sonra istediğin yere geri sürükle. Kopyası alınmaz.", "Drag files onto the island, then drag them out where you need them. No copies are made.");
     public static string General => T("Genel", "General");
     public static string Appearance => T("Görünüm", "Appearance");
     public static string StartWithWindows => T("Windows ile başlat", "Start with Windows");

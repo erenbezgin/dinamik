@@ -4,7 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Dinamik.Pages;
 
-public sealed partial class TimerPage : UserControl
+public sealed partial class TimerPage : UserControl, IIslandPage
 {
     static readonly int[] Choices = [5, 10, 25, 50];
     const int MaxMinutes = 180;
@@ -12,6 +12,12 @@ public sealed partial class TimerPage : UserControl
     Countdown? _countdown;
     int _minutes = 25;
     bool _shown;
+
+    public string Id => "Timer";
+    public string Title => Dinamik.Text.Timer;
+    public string Glyph => "\uE916";
+    public bool Available => Settings.Current.Timer || _countdown?.Active == true;
+    public (double W, double H) Size => (320, 178);
 
     public TimerPage()
     {

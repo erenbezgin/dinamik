@@ -7,13 +7,19 @@ using Microsoft.UI.Xaml.Media;
 namespace Dinamik.Pages;
 
 /// <summary>This month at a glance, with what is coming up beside it.</summary>
-public sealed partial class CalendarPage : UserControl
+public sealed partial class CalendarPage : UserControl, IIslandPage
 {
     const int DaySize = 23, RowHeight = 21, MaxEntries = 40;
     static readonly SolidColorBrush Red = new(Windows.UI.Color.FromArgb(255, 255, 69, 58)), Dim = new(Windows.UI.Color.FromArgb(160, 255, 255, 255)), White = new(Microsoft.UI.Colors.White);
 
     CalendarService? _calendar;
     bool _shown;
+
+    public string Id => "Calendar";
+    public string Title => Dinamik.Text.Calendar;
+    public string Glyph => "\uE787";
+    public bool Available => Settings.Current.Calendar;
+    public (double W, double H) Size => (400, 240);
 
     public event Action? ConnectRequested;
 

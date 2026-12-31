@@ -63,6 +63,7 @@ public sealed partial class SettingsWindow : Window
         }));
 
         Header(Text.Pages);
+        Row("\uE8B7", Text.Tray, Text.TrayHint, Toggle(s.Tray, on => Settings.Update(x => x.Tray = on)));
         Row("\uE77F", Text.Clipboard, Text.ClipboardHint, Toggle(s.Clipboard, on => Settings.Update(x => x.Clipboard = on)));
         Row("\uE916", Text.Timer, Text.TimerHint, Toggle(s.Timer, on => Settings.Update(x => x.Timer = on)));
         Row("\uE787", Text.Calendar, Text.CalendarHint, Toggle(s.Calendar, on => { Settings.Update(x => x.Calendar = on); Build(); }));

@@ -9,6 +9,7 @@ sealed class Settings
     public bool ShowNotifications { get; set; } = true;
     public bool HideInFullscreen { get; set; } = true;
     public bool Equalizer { get; set; } = true;
+    public bool Tray { get; set; } = true;
     public bool Clipboard { get; set; } = true;
     public bool Timer { get; set; } = true;
     /// <summary>The length last used.</summary>
@@ -28,8 +29,8 @@ sealed class Settings
     public static Settings Current { get; private set; } = new();
     public static event Action? Changed;
 
-    static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dinamik");
-    static readonly string FilePath = Path.Combine(Dir, "settings.json");
+    public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Dinamik");
+    static readonly string FilePath = Path.Combine(Folder, "settings.json");
 
     public static void Load()
     {
@@ -47,7 +48,7 @@ sealed class Settings
         change(Current);
         try
         {
-            Directory.CreateDirectory(Dir);
+            Directory.CreateDirectory(Folder);
             File.WriteAllText(FilePath, JsonSerializer.Serialize(Current, SettingsJson.Default.Settings));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write(e); }
@@ -69,7 +70,7 @@ sealed class Settings
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true)]
-[JsonSerializable(typeof(Settings))]
+[JsonSerializable(typeof(Settings)), JsonSerializable(typeof(List<string>))]
 sealed partial class SettingsJson : JsonSerializerContext;
 
 static class Log

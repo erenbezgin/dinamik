@@ -1,8 +1,7 @@
 <Window x:Class="Dinamik.IslandWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:pages="using:Dinamik.Pages">
-  <Grid x:Name="Root" Background="Black" RequestedTheme="Dark" Width="460" Height="264"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid x:Name="Root" Background="Black" RequestedTheme="Dark" Width="560" Height="280"
         HorizontalAlignment="Center" VerticalAlignment="Top">
     <Grid.Resources>
       <Style x:Key="Media" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
@@ -15,7 +14,7 @@
         <Setter Property="IsTabStop" Value="False"/>
       </Style>
       <Style x:Key="Tab" TargetType="Button" BasedOn="{StaticResource Media}">
-        <Setter Property="Width" Value="40"/>
+        <Setter Property="Width" Value="36"/>
         <Setter Property="Height" Value="32"/>
         <Setter Property="CornerRadius" Value="16"/>
       </Style>
@@ -82,21 +81,11 @@
       </StackPanel>
     </Grid>
 
-    <pages:ClipboardPage x:Name="ClipboardView" Width="380" Height="192" Margin="0,44,0,0" VerticalAlignment="Top"/>
-
-    <pages:TimerPage x:Name="TimerView" Width="320" Height="134" Margin="0,44,0,0" VerticalAlignment="Top"/>
-
-    <pages:CalendarPage x:Name="CalendarView" Width="400" Height="196" Margin="0,44,0,0" VerticalAlignment="Top"/>
-
-    <pages:DownloadsPage x:Name="DownloadsView" Width="360" Height="156" Margin="0,46,0,0" VerticalAlignment="Top"/>
+    <Grid x:Name="PageHost" Margin="0,44,0,0"/>
 
     <!-- Always in the same place, so the cursor stays on it while the island changes size below -->
-    <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="4" Height="32" Margin="0,8,0,0" HorizontalAlignment="Center" VerticalAlignment="Top">
-      <Button x:Name="HomeTab" Style="{StaticResource Tab}" Tag="Home" Click="OnTab"><FontIcon x:Name="HomeIcon" Glyph="&#xE823;" FontSize="15"/></Button>
-      <Button x:Name="ClipboardTab" Style="{StaticResource Tab}" Tag="Clipboard" Click="OnTab"><FontIcon Glyph="&#xE77F;" FontSize="15"/></Button>
-      <Button x:Name="TimerTab" Style="{StaticResource Tab}" Tag="Timer" Click="OnTab"><FontIcon Glyph="&#xE916;" FontSize="15"/></Button>
-      <Button x:Name="CalendarTab" Style="{StaticResource Tab}" Tag="Calendar" Click="OnTab"><FontIcon Glyph="&#xE787;" FontSize="15"/></Button>
-      <Button x:Name="DownloadsTab" Style="{StaticResource Tab}" Tag="Downloads" Click="OnTab"><FontIcon Glyph="&#xE896;" FontSize="15"/></Button>
+    <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="2" Background="Transparent" PointerWheelChanged="OnTabsWheel" Height="32" Margin="0,8,0,0" HorizontalAlignment="Center" VerticalAlignment="Top">
+      <Button x:Name="HomeTab" Style="{StaticResource Tab}" Click="OnHome"><FontIcon x:Name="HomeIcon" Glyph="&#xE823;" FontSize="15"/></Button>
       <Button x:Name="SensorButton" Style="{StaticResource Tab}" Click="OnSensor"><FontIcon x:Name="SensorIcon" FontSize="15"/></Button>
       <Button x:Name="SettingsButton" Style="{StaticResource Tab}" Click="OnSettings" Opacity="0.6"><FontIcon Glyph="&#xE713;" FontSize="15"/></Button>
     </StackPanel>
