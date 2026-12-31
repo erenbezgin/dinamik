@@ -12,6 +12,8 @@ sealed class PowerService(DispatcherQueue ui)
 {
     const string Connected = "System.Devices.Aep.IsConnected", Container = "System.Devices.Aep.ContainerId", DeviceContainer = "System.Devices.ContainerId";
     const string Charge = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
+    // Windows refuses to search by charge, so this asks for everything Bluetooth.
+    const string Parts = "System.Devices.DeviceInstanceId:~<\"BTH\"";
     // Paired devices of both kinds of Bluetooth.
     const string Paired = "(System.Devices.Aep.ProtocolId:=\"{e0cbf06c-cd8b-4647-bb8a-263b43f0f974}\" OR System.Devices.Aep.ProtocolId:=\"{bb7bb05e-5972-42b5-94fc-76eaa7084d49}\") AND System.Devices.Aep.IsPaired:=System.StructuredQueryType.Boolean#True";
     static readonly int[] Warnings = [20, 10, 5];
@@ -21,6 +23,9 @@ sealed class PowerService(DispatcherQueue ui)
     bool? _plugged;
     int _percent = 100;
     bool _settled;
+    int _round;
+    long _started;
+    const int Calm = 1000;
 
     /// <summary>Null without a battery.</summary>
     public int? Percent { get; private set; }
@@ -64,6 +69,7 @@ sealed class PowerService(DispatcherQueue ui)
         watcher.Updated += (w, u) => On(w, () => { if (_known.TryGetValue(u.Id, out var d)) d.Update(u); });
         watcher.Removed += (w, u) => On(w, () => _known.Remove(u.Id));
         watcher.EnumerationCompleted += (w, _) => On(w, () => { });
+        _started = Environment.TickCount64;
         try { watcher.Start(); }
         catch (Exception e) { Log.Write(e); }
     }
@@ -72,8 +78,10 @@ sealed class PowerService(DispatcherQueue ui)
     {
         if (from != _watcher) return;
         change();
-        if (from.Status == DeviceWatcherStatus.Started) return; // still listing what was there before
-        await UpdateAsync();
+        // Changes come in bunches, and Windows takes half a minute to say that its first list is complete.
+        int mine = ++_round;
+        await Task.Delay(Calm);
+        if (mine == _round && from == _watcher) await UpdateAsync();
     });
 
     static bool IsConnected(DeviceInformation d) => d.Properties.TryGetValue(Connected, out var on) && on is true;
@@ -87,7 +95,7 @@ sealed class PowerService(DispatcherQueue ui)
         if (connected.Count > 0)
             try
             {
-                foreach (var part in await DeviceInformation.FindAllAsync($"{Charge}:>=0", [Charge, DeviceContainer], DeviceInformationKind.Device))
+                foreach (var part in await DeviceInformation.FindAllAsync(Parts, [Charge, DeviceContainer], DeviceInformationKind.Device))
                     if (part.Properties.TryGetValue(DeviceContainer, out var box) && box is Guid id && part.Properties.TryGetValue(Charge, out var charge) && charge is byte percent) charges[id] = percent;
             }
             catch (Exception e) { Log.Write(e); }
@@ -99,7 +107,7 @@ sealed class PowerService(DispatcherQueue ui)
         Gadgets = now;
         if (!now.SequenceEqual(before)) Changed?.Invoke();
         if (_settled) foreach (var gadget in now.Where(g => before.All(b => b.Name != g.Name))) GadgetConnected?.Invoke(gadget);
-        _settled = true; // what was connected before Dinamik started is not news
+        _settled |= Environment.TickCount64 - _started >= Calm; // what was connected before Dinamik started is not news
     }
 
     struct PowerStatus { public byte Line, Flag, Percent, Saver; public int Seconds, Full; }
