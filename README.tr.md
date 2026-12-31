@@ -9,6 +9,7 @@
 - **Müzik:** kapak, şarkı adı, ilerleme çubuğu, önceki, oynat/duraklat ve sonraki. Windows'un medya denetimlerinde görünen her çalarla çalışır.
 - **Bildirimler** adada belirir. Tıklayınca ilgili uygulama açılır.
 - **Çift bildirim yok:** Windows'un kendi balonlarını gizleyebilir. Kurulumda sorulur, ayarlardan değiştirilir; kapatınca, çıkınca veya kaldırınca eski ayarların geri gelir.
+- **Favori şarkılar:** hangi oynatıcıda olursa olsun, çalarken kalbe bas. Favoriye tıklayınca Spotify'da ya da YouTube'da aranır.
 - **Kısayollar:** sık kullandığın program, klasör ve dosyalar tek tıkla açılır. Masaüstünden sürükleyerek ekle.
 - **Dosya tepsisi:** dosyaları adanın üstüne sürükle, sonra tek tek ya da hep birlikte geri sürükle. Kopyalama ve paylaşma da var. Dosyalar yerinde kalır; yalnızca web sayfasından alınan görsel gibi kaybolacak olanlar kopyalanır.
 - **Pano:** Dinamik açıkken kopyaladığın metinler, görseller ve dosyalar. Birine tıklayınca yeniden kopyalanır. Yalnızca bellekte tutulur, parola yöneticilerinin gizli işaretlediği kopyalar atlanır.

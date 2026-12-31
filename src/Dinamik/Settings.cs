@@ -90,7 +90,7 @@ sealed class Settings
 }
 
 [JsonSourceGenerationOptions(WriteIndented = true)]
-[JsonSerializable(typeof(Settings)), JsonSerializable(typeof(List<string>))]
+[JsonSerializable(typeof(Settings)), JsonSerializable(typeof(List<string>)), JsonSerializable(typeof(List<Favorite>))]
 sealed partial class SettingsJson : JsonSerializerContext;
 
 static class Log

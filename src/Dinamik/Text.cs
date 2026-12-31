@@ -78,6 +78,10 @@ static class Text
     public static string Missing => T("Bulunamadı", "Not found");
     public static string Share => T("Paylaş", "Share");
 
+    public static string Favorites => T("Favori şarkılar", "Favourite songs");
+    public static string Like => T("Favorilere ekle", "Add to favourites");
+    public static string Unlike => T("Favorilerden çıkar", "Remove from favourites");
+
     public static string Shortcuts => T("Kısayollar", "Shortcuts");
     public static string ShortcutsHint => T("Sık kullandığın program, klasör ve dosyalar.", "Programs, folders and files you use often.");
     public static string ShortcutsEmpty => T("Program, klasör ya da dosya ekle. Masaüstünden buraya sürükleyebilirsin.", "Add a program, folder or file. You can drag it here from the desktop.");

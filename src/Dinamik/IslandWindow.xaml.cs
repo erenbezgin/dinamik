@@ -43,6 +43,7 @@ public sealed partial class IslandWindow : Window
     readonly PowerService _power;
     readonly (View View, FrameworkElement Layer)[] _layers;
     readonly Tray _tray = new();
+    readonly Favorites _favorites = new();
     readonly List<(IIslandPage Page, Button Tab)> _pages = [];
     readonly TrayPage _trayPage;
     DropTarget _drop = null!;
@@ -84,6 +85,8 @@ public sealed partial class IslandWindow : Window
         _notifications = new NotificationService(DispatcherQueue);
         _clipboard = new ClipboardHistory(this);
         _tray.Load();
+        _favorites.Load();
+        _favorites.Changed += () => { UpdateLike(); Refresh(); };
         var clipboardPage = new ClipboardPage();
         clipboardPage.Attach(_clipboard);
         _countdown = new Countdown(DispatcherQueue);
@@ -105,7 +108,7 @@ public sealed partial class IslandWindow : Window
         _power.GadgetConnected += g => { if (!_hidden) Post(new(Text.Connected, g.Name, g.Battery is { } b ? $"{Text.Battery}: {(b / 100.0).ToString("P0", Text.Culture)}" : "", null, null) { Glyph = "\uE702", Time = SensorTime }); };
         var weatherPage = new WeatherPage(new WeatherService());
         weatherPage.ChooseRequested += () => SettingsRequested?.Invoke();
-        foreach (var page in new IIslandPage[] { _shortcutsPage, _trayPage, clipboardPage, _timerPage, calendarPage, weatherPage, new SystemPage(_power), _downloadsPage }) AddPage(page);
+        foreach (var page in new IIslandPage[] { new FavoritesPage(_favorites), _shortcutsPage, _trayPage, clipboardPage, _timerPage, calendarPage, weatherPage, new SystemPage(_power), _downloadsPage }) AddPage(page);
         _proc = WndProc;
         ConfigureWindow();
         BuildBars();
@@ -796,6 +799,7 @@ public sealed partial class IslandWindow : Window
     {
         TitleText.Text = TitleSmall.Text = _media.Title.Length > 0 ? _media.Title : Text.UnknownTitle;
         ArtistText.Text = _media.Artist;
+        UpdateLike();
         foreach (var bar in _bars) ((SolidColorBrush)bar.Fill).Color = _media.Accent;
         Refresh();
         UpdateBars();
@@ -810,6 +814,20 @@ public sealed partial class IslandWindow : Window
             if (cover == _media.Cover) CoverImage.ImageSource = image;
         }
         catch (Exception e) { Log.Write(e); CoverFallback.Visibility = Visibility.Visible; }
+    }
+
+    void UpdateLike()
+    {
+        bool liked = _favorites.Find(_media.Title, _media.Artist) is not null;
+        LikeIcon.Glyph = liked ? "\uEB52" : "\uEB51";
+        if (liked) LikeIcon.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 255, 69, 58)); else LikeIcon.ClearValue(IconElement.ForegroundProperty);
+        AutomationProperties.SetName(LikeButton, liked ? Text.Unlike : Text.Like);
+    }
+
+    async void OnLike(object s, RoutedEventArgs e)
+    {
+        if (_favorites.Find(_media.Title, _media.Artist) is { } known) _favorites.Remove(known);
+        else await _favorites.AddAsync(_media.Title, _media.Artist, _media.App, _media.Cover);
     }
 
     void OnPlaybackChanged()

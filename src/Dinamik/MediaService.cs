@@ -20,6 +20,8 @@ sealed class MediaService(DispatcherQueue ui)
     public bool Playing { get; private set; }
     public string Title { get; private set; } = "";
     public string Artist { get; private set; } = "";
+    /// <summary>The program that plays.</summary>
+    public string App { get; private set; } = "";
     public IRandomAccessStream? Cover { get; private set; }
     public Color Accent { get; private set; } = DefaultAccent;
     public bool CanNext { get; private set; }
@@ -155,6 +157,7 @@ sealed class MediaService(DispatcherQueue ui)
         _trackKey = key;
         HasMedia = _session is not null && (title.Length > 0 || artist.Length > 0);
         (Title, Artist, Cover, Accent) = (title, artist, cover, accent);
+        App = _session?.SourceAppUserModelId ?? "";
         ReadTimeline();
         TrackChanged?.Invoke();
     }
