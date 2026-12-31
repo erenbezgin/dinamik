@@ -9,6 +9,7 @@ sealed class Settings
     public bool ShowNotifications { get; set; } = true;
     public bool HideInFullscreen { get; set; } = true;
     public bool Equalizer { get; set; } = true;
+    public bool Clipboard { get; set; } = true;
     public int TopGap { get; set; } = 8;
     /// <summary>Device name of the chosen screen; empty means the primary one.</summary>
     public string Monitor { get; set; } = "";

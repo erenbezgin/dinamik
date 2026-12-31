@@ -19,6 +19,17 @@ static class Text
     public static string NewNotification => T("Yeni bildirim", "New notification");
     public static string NothingPlaying => T("Çalan bir şey yok", "Nothing playing");
 
+    public static string Home => T("Ana sayfa", "Home");
+    public static string Clipboard => T("Pano", "Clipboard");
+    public static string ClipboardEmpty => T("Kopyaladıkların burada birikir. Yeniden kopyalamak için birine tıkla.", "Things you copy collect here. Click one to copy it again.");
+    public static string Clear => T("Temizle", "Clear");
+    public static string Copy => T("Kopyala", "Copy");
+    public static string Copied => T("Kopyalandı", "Copied");
+    public static string Remove => T("Kaldır", "Remove");
+    public static string Image => T("Görsel", "Image");
+
+    public static string Pages => T("Sayfalar", "Pages");
+    public static string ClipboardHint => T("Kopyaladıklarını adada tutar. Diske yazılmaz, Dinamik kapanınca silinir.", "Keeps what you copy in the island. Never saved to disk, gone when Dinamik closes.");
     public static string General => T("Genel", "General");
     public static string Appearance => T("Görünüm", "Appearance");
     public static string StartWithWindows => T("Windows ile başlat", "Start with Windows");

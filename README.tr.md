@@ -9,6 +9,7 @@
 - **Müzik:** kapak, şarkı adı, ilerleme çubuğu, önceki, oynat/duraklat ve sonraki. Windows'un medya denetimlerinde görünen her çalarla çalışır.
 - **Bildirimler** adada belirir. Tıklayınca ilgili uygulama açılır.
 - **Çift bildirim yok:** Windows'un kendi balonlarını gizleyebilir. Kurulumda sorulur, ayarlardan değiştirilir; kapatınca, çıkınca veya kaldırınca eski ayarların geri gelir.
+- **Pano:** Dinamik açıkken kopyaladığın metinler, görseller ve dosyalar. Birine tıklayınca yeniden kopyalanır. Yalnızca bellekte tutulur, parola yöneticilerinin gizli işaretlediği kopyalar atlanır.
 - **Yoldan çekilir:** odağı çalmaz, görev çubuğunda ve Alt+Tab'da görünmez, kapalıyken tıklamaları alttaki pencereye geçirir, tam ekran oyun ve videolarda gizlenir.
 - **Ayarlar:** Windows ile başlatma, ekran seçimi, üst boşluk, ses çubukları, Türkçe ve İngilizce. Adaya sağ tıkla ya da tepsi simgesini kullan.
 
@@ -30,6 +31,7 @@ dotnet run --project src/Dinamik
 ## Bilinen sınırlar
 
 - Windows balonları gizliyken, üzerlerindeki düğmelere (örneğin aramayı yanıtlama) yalnızca bildirim merkezinden veya uygulamanın kendisinden ulaşılır. Bir uygulamanın ilk bildirimi yine balonla gelebilir.
+- Gizli işaretlemeyen bir programdan kopyalanan parola pano sayfasında görünür. Oradan kaldırabilir ya da sayfayı ayarlardan kapatabilirsin. Metinler biçimlendirmesi olmadan geri gelir.
 - Çoklu monitör ve farklı ölçekli ekranlarda henüz denenmedi.
 
 ## Lisans

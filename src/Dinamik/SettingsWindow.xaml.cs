@@ -21,6 +21,8 @@ public sealed partial class SettingsWindow : Window
         int w = Math.Min(work.Width, (int)(620 * dpi / 96)), h = Math.Min(work.Height, (int)(830 * dpi / 96));
         AppWindow.MoveAndResize(new(work.X + (work.Width - w) / 2, work.Y + (work.Height - h) / 2, w, h));
         Build();
+        // The first switch takes focus and scrolls itself to the top edge, hiding the heading above it.
+        Scroller.Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => Scroller.ChangeView(null, 0, null, true));
     }
 
     void Build()
@@ -53,6 +55,9 @@ public sealed partial class SettingsWindow : Window
             Settings.Update(x => x.Language = v);
             DispatcherQueue.TryEnqueue(Build);
         }));
+
+        Header(Text.Pages);
+        Row("\uE77F", Text.Clipboard, Text.ClipboardHint, Toggle(s.Clipboard, on => Settings.Update(x => x.Clipboard = on)));
 
         Header(Text.Appearance);
         var screens = new List<(string, string)> { ("", Text.PrimaryScreen) };

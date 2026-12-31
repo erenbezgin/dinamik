@@ -9,6 +9,7 @@
 - **Music:** cover, title, seek bar, previous, play/pause and next, for any player that shows up in Windows' own media controls.
 - **Notifications** appear in the island. Click one to open its app.
 - **No double notifications:** can hide Windows' own banners. The installer asks, settings can change it, and your previous settings come back when you turn it off, quit or uninstall.
+- **Clipboard:** the text, images and files you copied while Dinamik runs. Click one to copy it again. It is kept in memory only, and copies that password managers mark as private are skipped.
 - **Stays out of the way:** never takes focus, never shows in the taskbar or Alt+Tab, lets clicks through while it is closed, and hides in full screen games and videos.
 - **Settings:** start with Windows, choice of screen, top gap, sound bars, English and Turkish. Right-click the island or use the tray icon.
 
@@ -38,6 +39,7 @@ Nothing leaves your computer: Dinamik makes no network requests.
 ## Known limits
 
 - With Windows' banners hidden, buttons on them, such as answering a call, are only in the notification centre or the app itself. An app's very first notification may still show a banner.
+- A password copied from a program that does not mark it as private does appear in the clipboard page. Remove it there, or turn the page off in settings. Text comes back without its formatting.
 - Not yet tested on multi-monitor or mixed-DPI setups. Reports are welcome.
 
 ## License

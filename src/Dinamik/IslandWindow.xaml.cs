@@ -21,9 +21,10 @@ namespace Dinamik;
 /// </summary>
 public sealed partial class IslandWindow : Window
 {
-    enum View { Clock, Media, ClockOpen, MediaOpen, Notification }
+    enum View { Clock, Media, ClockOpen, MediaOpen, Clipboard, Notification }
+    enum Page { Home, Clipboard }
 
-    const double CanvasW = 460, CanvasH = 200;
+    const double CanvasW = 460, CanvasH = 264;
     const int OpenTicks = 5, CloseTicks = 2; // of 80 ms each
     static readonly TimeSpan NotificationTime = TimeSpan.FromSeconds(5), PausedMediaTime = TimeSpan.FromMinutes(2);
 
@@ -32,6 +33,9 @@ public sealed partial class IslandWindow : Window
     readonly DispatcherQueueTimer _tick, _hoverTimer, _settle, _barTimer;
     readonly MediaService _media;
     readonly NotificationService _notifications;
+    readonly ClipboardHistory _clipboard;
+    readonly (View View, FrameworkElement Layer)[] _layers;
+    readonly (Page Page, Button Tab)[] _tabs;
     readonly Queue<IslandNotification> _queue = new();
     readonly bool _animate = new Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
 
@@ -40,6 +44,7 @@ public sealed partial class IslandWindow : Window
     readonly List<Rectangle> _bars = [];
 
     View? _view;
+    Page _page;
     bool _ready, _hover, _hidden;
     int _changing;
     bool _resting, _clickedThrough;
@@ -59,6 +64,11 @@ public sealed partial class IslandWindow : Window
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         _media = new MediaService(DispatcherQueue);
         _notifications = new NotificationService(DispatcherQueue);
+        _clipboard = new ClipboardHistory(this);
+        ClipboardView.Attach(_clipboard);
+        _layers = [(View.Clock, ClockCompact), (View.Media, MediaCompact), (View.ClockOpen, ClockExpanded), (View.MediaOpen, MediaExpanded),
+            (View.Clipboard, ClipboardView), (View.Notification, NotificationView)];
+        _tabs = [(Page.Home, HomeTab), (Page.Clipboard, ClipboardTab)];
         _proc = WndProc;
         ConfigureWindow();
         BuildBars();
@@ -171,31 +181,57 @@ public sealed partial class IslandWindow : Window
 
     // ---- State ------------------------------------------------------------------------------------------
 
-    static (double W, double H, double R) Shape(View v) => v switch
+    (double W, double H, double R) Shape(View v) => v switch
     {
         View.Clock => (92, 34, 17),
         View.Media => (236, 34, 17),
-        View.ClockOpen => (300, 92, 34),
-        View.MediaOpen => (380, 164, 36),
+        View.ClockOpen => (300, 128, 34),
+        View.MediaOpen => (380, 198, 36),
+        View.Clipboard => (380, 236, 34),
         _ => (380, 84, 32),
     };
 
     View Wanted()
     {
         if (_note is not null) return View.Notification;
-        if (_hover) return _media.HasMedia ? View.MediaOpen : View.ClockOpen;
+        if (_hover) return _page switch
+        {
+            Page.Clipboard => View.Clipboard,
+            _ => _media.HasMedia ? View.MediaOpen : View.ClockOpen,
+        };
         bool stale = !_media.Playing && DateTime.UtcNow - _media.PausedAt > PausedMediaTime;
         return _media.HasMedia && !stale ? View.Media : View.Clock;
     }
 
+    static bool IsResting(View v) => v is View.Clock or View.Media;
+    static bool IsOpen(View v) => !IsResting(v) && v != View.Notification;
+
+    void OnTab(object sender, RoutedEventArgs e)
+    {
+        _page = Enum.Parse<Page>((string)((Button)sender).Tag);
+        Refresh();
+    }
+
+    void UpdateTabs()
+    {
+        ClipboardTab.Visibility = Settings.Current.Clipboard ? Visibility.Visible : Visibility.Collapsed;
+        HomeIcon.Glyph = _media.HasMedia ? "\uE8D6" : "\uE823";
+        foreach (var (page, tab) in _tabs) tab.Opacity = page == _page ? 1 : 0.6;
+        foreach (var (page, tab) in _tabs) tab.Background = page == _page ? _selectedTab : _plainTab;
+    }
+
+    readonly SolidColorBrush _selectedTab = new(Windows.UI.Color.FromArgb(38, 255, 255, 255)), _plainTab = new(Microsoft.UI.Colors.Transparent);
+
     void Refresh()
     {
         if (!_ready) return;
+        if (_hover) UpdateTabs();
         var next = Wanted();
         if (next == _view) return;
         var last = _view;
         _view = next;
-        SetResting(next is View.Clock or View.Media);
+        SetResting(IsResting(next));
+        ClipboardView.Show(next == View.Clipboard);
         if (next == View.MediaOpen) UpdateProgress();
 
         var to = Shape(next);
@@ -208,11 +244,8 @@ public sealed partial class IslandWindow : Window
         bool growing = last is null || to.W * to.H >= from.W * from.H;
         MoveShape(to, growing, last is null);
         MoveMediaParts(next, growing, last is null);
-        Fade(ClockCompact, next == View.Clock);
-        Fade(MediaCompact, next == View.Media);
-        Fade(ClockExpanded, next == View.ClockOpen);
-        Fade(MediaExpanded, next == View.MediaOpen);
-        Fade(NotificationView, next == View.Notification);
+        foreach (var (view, layer) in _layers) Fade(layer, next == view);
+        Fade(Tabs, IsOpen(next), false);
         UpdateBars();
     }
 
@@ -233,6 +266,7 @@ public sealed partial class IslandWindow : Window
         if (++_changing < (wanted && _resting ? OpenTicks : CloseTicks)) return;
         _changing = 0;
         _hover = wanted;
+        if (wanted) _page = Page.Home;
         Refresh();
     }
 
@@ -324,6 +358,7 @@ public sealed partial class IslandWindow : Window
         UpdateClock(true);
         Place();
         UpdateBars();
+        _clipboard.Enable(Settings.Current.Clipboard);
         if (Settings.Current.ShowNotifications) _notifications.Start(); else _notifications.Stop();
         WindowsBanners.Sync();
     }
@@ -345,7 +380,7 @@ public sealed partial class IslandWindow : Window
         shape.Shapes.Add(line);
         ElementCompositionPreview.SetElementChildVisual(OutlineHost, shape);
 
-        foreach (var layer in new FrameworkElement[] { ClockCompact, MediaCompact, ClockExpanded, MediaExpanded, NotificationView, Cover, Bars })
+        foreach (var layer in _layers.Select(l => l.Layer).Concat([Tabs, Cover, Bars]))
         {
             ElementCompositionPreview.SetIsTranslationEnabled(layer, true);
             var v = ElementCompositionPreview.GetElementVisual(layer);
@@ -355,8 +390,13 @@ public sealed partial class IslandWindow : Window
         UpdateClock(true);
         _ready = true;
         Refresh();
+        _clipboard.Enable(Settings.Current.Clipboard);
         _tick.Start();
         _hoverTimer.Start();
+#if DEBUG
+        // DINAMIK_PAGE=Clipboard keeps that page open without the mouse, for screenshots.
+        if (Enum.TryParse(Environment.GetEnvironmentVariable("DINAMIK_PAGE"), out Page pinned)) { _hoverTimer.Stop(); _hover = true; _page = pinned; Refresh(); }
+#endif
         _ = StartServicesAsync();
     }
 
@@ -416,8 +456,8 @@ public sealed partial class IslandWindow : Window
         var s = Shape(view);
         float left = (float)(CanvasW - s.W) / 2;
         bool big = view == View.MediaOpen;
-        Move(Cover, big ? new(left + 20, 18, 0) : new(left + 6, 5, 0), big ? 1f : 24f / 60f);
-        Move(Bars, big ? new(left + (float)s.W - 48, 39, 0) : new(left + (float)s.W - 34, 8, 0), 1f);
+        Move(Cover, big ? new(left + 20, 52, 0) : new(left + 6, 5, 0), big ? 1f : 24f / 60f);
+        Move(Bars, big ? new(left + (float)s.W - 48, 73, 0) : new(left + (float)s.W - 34, 8, 0), 1f);
 
         void Move(UIElement e, Vector3 to, float scale)
         {
@@ -503,6 +543,8 @@ public sealed partial class IslandWindow : Window
     {
         void Name(DependencyObject o, string s) { AutomationProperties.SetName(o, s); }
         Name(SettingsButton, Text.Settings_);
+        Name(HomeTab, Text.Home);
+        Name(ClipboardTab, Text.Clipboard);
         Name(PreviousButton, Text.Previous);
         Name(NextButton, Text.Next);
         Name(PlayButton, Text.PlayPause);

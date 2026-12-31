@@ -8,7 +8,7 @@
       <Image Source="ms-appx:///Assets/Dinamik.png" Width="18" Height="18"/>
       <TextBlock x:Name="WindowTitle" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center"/>
     </StackPanel>
-    <ScrollViewer Grid.Row="1">
+    <ScrollViewer x:Name="Scroller" Grid.Row="1">
       <StackPanel x:Name="Panel" Padding="24,4,24,28" Spacing="4"/>
     </ScrollViewer>
   </Grid>
