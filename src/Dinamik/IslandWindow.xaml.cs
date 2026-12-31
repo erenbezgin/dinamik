@@ -21,12 +21,12 @@ namespace Dinamik;
 /// </summary>
 public sealed partial class IslandWindow : Window
 {
-    enum View { Clock, Media, ClockOpen, MediaOpen, Clipboard, Notification }
-    enum Page { Home, Clipboard }
+    enum View { Clock, Media, TimerSmall, ClockOpen, MediaOpen, Clipboard, Timer, Notification }
+    enum Page { Home, Clipboard, Timer }
 
     const double CanvasW = 460, CanvasH = 264;
     const int OpenTicks = 5, CloseTicks = 2; // of 80 ms each
-    static readonly TimeSpan NotificationTime = TimeSpan.FromSeconds(5), PausedMediaTime = TimeSpan.FromMinutes(2);
+    static readonly TimeSpan NotificationTime = TimeSpan.FromSeconds(5), AlarmTime = TimeSpan.FromSeconds(20), PausedMediaTime = TimeSpan.FromMinutes(2);
 
     readonly nint _hwnd;
     readonly Native.SubclassProc _proc;
@@ -34,6 +34,7 @@ public sealed partial class IslandWindow : Window
     readonly MediaService _media;
     readonly NotificationService _notifications;
     readonly ClipboardHistory _clipboard;
+    readonly Countdown _countdown;
     readonly (View View, FrameworkElement Layer)[] _layers;
     readonly (Page Page, Button Tab)[] _tabs;
     readonly Queue<IslandNotification> _queue = new();
@@ -66,27 +67,40 @@ public sealed partial class IslandWindow : Window
         _notifications = new NotificationService(DispatcherQueue);
         _clipboard = new ClipboardHistory(this);
         ClipboardView.Attach(_clipboard);
-        _layers = [(View.Clock, ClockCompact), (View.Media, MediaCompact), (View.ClockOpen, ClockExpanded), (View.MediaOpen, MediaExpanded),
-            (View.Clipboard, ClipboardView), (View.Notification, NotificationView)];
-        _tabs = [(Page.Home, HomeTab), (Page.Clipboard, ClipboardTab)];
+        _countdown = new Countdown(DispatcherQueue);
+        TimerView.Attach(_countdown);
+        _layers = [(View.Clock, ClockCompact), (View.Media, MediaCompact), (View.TimerSmall, TimerCompact), (View.ClockOpen, ClockExpanded), (View.MediaOpen, MediaExpanded),
+            (View.Clipboard, ClipboardView), (View.Timer, TimerView), (View.Notification, NotificationView)];
+        _tabs = [(Page.Home, HomeTab), (Page.Clipboard, ClipboardTab), (Page.Timer, TimerTab)];
         _proc = WndProc;
         ConfigureWindow();
         BuildBars();
         ApplyText();
 
-        _tick = Timer(1000, OnTick);
-        _hoverTimer = Timer(80, OnHoverTick);
-        _barTimer = Timer(50, StepBars);
-        _settle = Timer(650, () => { _settle!.Stop(); SetRegion(Shape(_view!.Value)); });
+        _tick = MakeTimer(1000, OnTick);
+        _hoverTimer = MakeTimer(80, OnHoverTick);
+        _barTimer = MakeTimer(50, StepBars);
+        _settle = MakeTimer(650, () => { _settle!.Stop(); SetRegion(Shape(_view!.Value)); });
         Root.RightTapped += (_, _) => Message?.Invoke(_hwnd, Native.WM_APP, 0, (nint)Native.WM_RBUTTONUP);
         Root.Loaded += OnLoaded;
         _media.TrackChanged += OnTrackChanged;
         _media.PlaybackChanged += OnPlaybackChanged;
         _notifications.Arrived += n => { WindowsBanners.HideFor(n.AppId); if (!_hidden && _queue.Count < 5) { _queue.Enqueue(n); NextNotification(); } };
+        _countdown.Changed += () =>
+        {
+            TimerSmall.Text = Countdown.Format(_countdown.Left);
+            TimerSmall.Opacity = _countdown.Paused ? 0.5 : 1;
+            Refresh();
+        };
+        _countdown.Finished += () =>
+        {
+            Countdown.PlayAlarm();
+            Post(new(Text.Timer, Text.TimeUp, Text.Minutes((int)_countdown.Total.TotalMinutes), null, null) { Glyph = "\uE916", Time = AlarmTime, Tapped = Countdown.StopAlarm });
+        };
         Settings.Changed += OnSettingsChanged;
     }
 
-    DispatcherQueueTimer Timer(int ms, Action action)
+    DispatcherQueueTimer MakeTimer(int ms, Action action)
     {
         var t = DispatcherQueue.CreateTimer();
         t.Interval = TimeSpan.FromMilliseconds(ms);
@@ -185,9 +199,11 @@ public sealed partial class IslandWindow : Window
     {
         View.Clock => (92, 34, 17),
         View.Media => (236, 34, 17),
+        View.TimerSmall => (_countdown.Left.TotalHours >= 1 ? 124 : 104, 34, 17),
         View.ClockOpen => (300, 128, 34),
         View.MediaOpen => (380, 198, 36),
         View.Clipboard => (380, 236, 34),
+        View.Timer => (320, 178, 34),
         _ => (380, 84, 32),
     };
 
@@ -197,13 +213,15 @@ public sealed partial class IslandWindow : Window
         if (_hover) return _page switch
         {
             Page.Clipboard => View.Clipboard,
+            Page.Timer => View.Timer,
             _ => _media.HasMedia ? View.MediaOpen : View.ClockOpen,
         };
+        if (_countdown.Active) return View.TimerSmall;
         bool stale = !_media.Playing && DateTime.UtcNow - _media.PausedAt > PausedMediaTime;
         return _media.HasMedia && !stale ? View.Media : View.Clock;
     }
 
-    static bool IsResting(View v) => v is View.Clock or View.Media;
+    static bool IsResting(View v) => v is View.Clock or View.Media or View.TimerSmall;
     static bool IsOpen(View v) => !IsResting(v) && v != View.Notification;
 
     void OnTab(object sender, RoutedEventArgs e)
@@ -215,6 +233,7 @@ public sealed partial class IslandWindow : Window
     void UpdateTabs()
     {
         ClipboardTab.Visibility = Settings.Current.Clipboard ? Visibility.Visible : Visibility.Collapsed;
+        TimerTab.Visibility = Settings.Current.Timer || _countdown.Active ? Visibility.Visible : Visibility.Collapsed;
         HomeIcon.Glyph = _media.HasMedia ? "\uE8D6" : "\uE823";
         foreach (var (page, tab) in _tabs) tab.Opacity = page == _page ? 1 : 0.6;
         foreach (var (page, tab) in _tabs) tab.Background = page == _page ? _selectedTab : _plainTab;
@@ -232,6 +251,7 @@ public sealed partial class IslandWindow : Window
         _view = next;
         SetResting(IsResting(next));
         ClipboardView.Show(next == View.Clipboard);
+        TimerView.Show(next == View.Timer);
         if (next == View.MediaOpen) UpdateProgress();
 
         var to = Shape(next);
@@ -266,7 +286,7 @@ public sealed partial class IslandWindow : Window
         if (++_changing < (wanted && _resting ? OpenTicks : CloseTicks)) return;
         _changing = 0;
         _hover = wanted;
-        if (wanted) _page = Page.Home;
+        if (wanted) _page = _view == View.TimerSmall ? Page.Timer : Page.Home; // open what the resting island shows
         Refresh();
     }
 
@@ -340,7 +360,7 @@ public sealed partial class IslandWindow : Window
         {
             _hidden = full;
             if (full) { _hover = false; _hoverTimer.Stop(); _note = null; _queue.Clear(); Refresh(); }
-            else _hoverTimer.Start();
+            else { _hoverTimer.Start(); NextNotification(); }
             UpdateBars();
             Native.ShowWindow(_hwnd, full ? Native.SW_HIDE : Native.SW_SHOWNOACTIVATE);
         }
@@ -545,6 +565,7 @@ public sealed partial class IslandWindow : Window
         Name(SettingsButton, Text.Settings_);
         Name(HomeTab, Text.Home);
         Name(ClipboardTab, Text.Clipboard);
+        Name(TimerTab, Text.Timer);
         Name(PreviousButton, Text.Previous);
         Name(NextButton, Text.Next);
         Name(PlayButton, Text.PlayPause);
@@ -616,17 +637,25 @@ public sealed partial class IslandWindow : Window
 
     // ---- Notifications ----------------------------------------------------------------------------------
 
+    /// <summary>Shows one of Dinamik's own notices. In full screen it waits until the island is back.</summary>
+    void Post(IslandNotification notice)
+    {
+        _queue.Enqueue(notice);
+        NextNotification();
+    }
+
     async void NextNotification()
     {
-        if (_note is not null || !_queue.TryDequeue(out var n)) { Refresh(); return; }
+        if (_hidden || _note is not null || !_queue.TryDequeue(out var n)) { Refresh(); return; }
         _note = n;
-        _noteUntil = DateTime.UtcNow + NotificationTime;
+        _noteUntil = DateTime.UtcNow + (n.Time ?? NotificationTime);
         NoteApp.Text = n.App;
         NoteApp.Visibility = n.App.Length > 0 && n.App != n.Title ? Visibility.Visible : Visibility.Collapsed;
         NoteTitle.Text = n.Title.Length > 0 ? n.Title : Text.NewNotification;
         NoteBody.Text = n.Body;
         NoteBody.Visibility = n.Body.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         NoteIcon.Source = null;
+        NoteFallback.Glyph = n.Glyph;
         NoteFallback.Visibility = Visibility.Visible;
         Refresh();
         if (n.Icon is null) return;
@@ -645,6 +674,7 @@ public sealed partial class IslandWindow : Window
     {
         if (_note is not { } n) return;
         _note = null;
+        n.Tapped?.Invoke();
         if (!string.IsNullOrEmpty(n.AppId))
             try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"shell:AppsFolder\\{n.AppId}\"") { UseShellExecute = false }); }
             catch (Exception ex) { Log.Write(ex); }

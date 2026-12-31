@@ -28,8 +28,19 @@ static class Text
     public static string Remove => T("Kaldır", "Remove");
     public static string Image => T("Görsel", "Image");
 
+    public static string Timer => T("Zamanlayıcı", "Timer");
+    public static string TimeUp => T("Süre doldu", "Time is up");
+    public static string Minutes(int n) => T($"{n} dakika", n == 1 ? "1 minute" : $"{n} minutes");
+    public static string Less => T("Azalt", "Less");
+    public static string More => T("Artır", "More");
+    public static string Start => T("Başlat", "Start");
+    public static string Pause => T("Duraklat", "Pause");
+    public static string Resume => T("Sürdür", "Resume");
+    public static string Cancel => T("İptal", "Cancel");
+
     public static string Pages => T("Sayfalar", "Pages");
     public static string ClipboardHint => T("Kopyaladıklarını adada tutar. Diske yazılmaz, Dinamik kapanınca silinir.", "Keeps what you copy in the island. Never saved to disk, gone when Dinamik closes.");
+    public static string TimerHint => T("Geri sayım adada görünür, süre dolunca ses çalar.", "The countdown shows in the island and rings when it ends.");
     public static string General => T("Genel", "General");
     public static string Appearance => T("Görünüm", "Appearance");
     public static string StartWithWindows => T("Windows ile başlat", "Start with Windows");

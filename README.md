@@ -10,6 +10,7 @@
 - **Notifications** appear in the island. Click one to open its app.
 - **No double notifications:** can hide Windows' own banners. The installer asks, settings can change it, and your previous settings come back when you turn it off, quit or uninstall.
 - **Clipboard:** the text, images and files you copied while Dinamik runs. Click one to copy it again. It is kept in memory only, and copies that password managers mark as private are skipped.
+- **Timer:** pick a length, and the countdown stays visible in the resting island until it rings.
 - **Stays out of the way:** never takes focus, never shows in the taskbar or Alt+Tab, lets clicks through while it is closed, and hides in full screen games and videos.
 - **Settings:** start with Windows, choice of screen, top gap, sound bars, English and Turkish. Right-click the island or use the tray icon.
 

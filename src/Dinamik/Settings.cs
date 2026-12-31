@@ -10,6 +10,9 @@ sealed class Settings
     public bool HideInFullscreen { get; set; } = true;
     public bool Equalizer { get; set; } = true;
     public bool Clipboard { get; set; } = true;
+    public bool Timer { get; set; } = true;
+    /// <summary>The length last used.</summary>
+    public int TimerMinutes { get; set; } = 25;
     public int TopGap { get; set; } = 8;
     /// <summary>Device name of the chosen screen; empty means the primary one.</summary>
     public string Monitor { get; set; } = "";

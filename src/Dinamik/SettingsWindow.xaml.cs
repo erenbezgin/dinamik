@@ -58,6 +58,7 @@ public sealed partial class SettingsWindow : Window
 
         Header(Text.Pages);
         Row("\uE77F", Text.Clipboard, Text.ClipboardHint, Toggle(s.Clipboard, on => Settings.Update(x => x.Clipboard = on)));
+        Row("\uE916", Text.Timer, Text.TimerHint, Toggle(s.Timer, on => Settings.Update(x => x.Timer = on)));
 
         Header(Text.Appearance);
         var screens = new List<(string, string)> { ("", Text.PrimaryScreen) };

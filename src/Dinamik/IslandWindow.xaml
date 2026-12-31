@@ -34,6 +34,12 @@
                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
     </Grid>
 
+    <!-- Resting: timer -->
+    <Grid x:Name="TimerCompact" Width="112" Height="34" VerticalAlignment="Top" Padding="12,0,14,0" IsHitTestVisible="False">
+      <FontIcon Glyph="&#xE916;" FontSize="14" Foreground="#FFFF9F0A" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+      <TextBlock x:Name="TimerSmall" FontSize="13" FontWeight="SemiBold" Foreground="#FFFF9F0A" HorizontalAlignment="Right" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
+    </Grid>
+
     <!-- Open: clock -->
     <Grid x:Name="ClockExpanded" Width="300" Height="84" Margin="0,40,0,0" VerticalAlignment="Top" Padding="24,0,18,4">
       <StackPanel VerticalAlignment="Center">
@@ -68,10 +74,13 @@
 
     <pages:ClipboardPage x:Name="ClipboardView" Width="380" Height="192" Margin="0,44,0,0" VerticalAlignment="Top"/>
 
+    <pages:TimerPage x:Name="TimerView" Width="320" Height="134" Margin="0,44,0,0" VerticalAlignment="Top"/>
+
     <!-- Always in the same place, so the cursor stays on it while the island changes size below -->
     <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="4" Height="32" Margin="0,8,0,0" HorizontalAlignment="Center" VerticalAlignment="Top">
       <Button x:Name="HomeTab" Style="{StaticResource Tab}" Tag="Home" Click="OnTab"><FontIcon x:Name="HomeIcon" Glyph="&#xE823;" FontSize="15"/></Button>
       <Button x:Name="ClipboardTab" Style="{StaticResource Tab}" Tag="Clipboard" Click="OnTab"><FontIcon Glyph="&#xE77F;" FontSize="15"/></Button>
+      <Button x:Name="TimerTab" Style="{StaticResource Tab}" Tag="Timer" Click="OnTab"><FontIcon Glyph="&#xE916;" FontSize="15"/></Button>
       <Button x:Name="SettingsButton" Style="{StaticResource Tab}" Click="OnSettings" Opacity="0.6"><FontIcon Glyph="&#xE713;" FontSize="15"/></Button>
     </StackPanel>
 

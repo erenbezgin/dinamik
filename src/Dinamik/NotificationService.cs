@@ -5,7 +5,13 @@ using Windows.UI.Notifications.Management;
 
 namespace Dinamik;
 
-sealed record IslandNotification(string App, string Title, string Body, IRandomAccessStream? Icon, string? AppId);
+sealed record IslandNotification(string App, string Title, string Body, IRandomAccessStream? Icon, string? AppId)
+{
+    public string Glyph { get; init; } = "\uEA8F";
+    /// <summary>How long it stays, when not the usual time.</summary>
+    public TimeSpan? Time { get; init; }
+    public Action? Tapped { get; init; }
+}
 
 /// <summary>
 /// Reads incoming toasts. The official change event needs a packaged app, and listing every notification takes
