@@ -13,6 +13,7 @@
 - **Timer:** pick a length, and the countdown stays visible in the resting island until it rings.
 - **Calendar:** this month, what is coming up, and a notice 10 minutes before an event starts. Paste your calendar's private iCal link (Google, Outlook, iCloud) in settings.
 - **Downloads:** how much has arrived and how fast, and a notice when a file is done. Works with Chrome, Edge, Firefox, Opera and other browsers built on Chromium.
+- **Camera and microphone:** names the app that starts using one, and keeps a green or orange dot in the island while it does.
 - **Stays out of the way:** never takes focus, never shows in the taskbar or Alt+Tab, lets clicks through while it is closed, and hides in full screen games and videos.
 - **Settings:** start with Windows, choice of screen, top gap, sound bars, English and Turkish. Right-click the island or use the tray icon.
 

@@ -15,6 +15,8 @@ sealed class Settings
     public int TimerMinutes { get; set; } = 25;
     public bool Calendar { get; set; } = true;
     public bool Downloads { get; set; } = true;
+    /// <summary>Camera and microphone notice.</summary>
+    public bool Sensors { get; set; } = true;
     /// <summary>Encrypted; see <see cref="CalendarService.Link"/>.</summary>
     public string CalendarLink { get; set; } = "";
     public int TopGap { get; set; } = 8;

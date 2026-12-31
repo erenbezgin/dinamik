@@ -97,6 +97,7 @@
       <Button x:Name="TimerTab" Style="{StaticResource Tab}" Tag="Timer" Click="OnTab"><FontIcon Glyph="&#xE916;" FontSize="15"/></Button>
       <Button x:Name="CalendarTab" Style="{StaticResource Tab}" Tag="Calendar" Click="OnTab"><FontIcon Glyph="&#xE787;" FontSize="15"/></Button>
       <Button x:Name="DownloadsTab" Style="{StaticResource Tab}" Tag="Downloads" Click="OnTab"><FontIcon Glyph="&#xE896;" FontSize="15"/></Button>
+      <Button x:Name="SensorButton" Style="{StaticResource Tab}" Click="OnSensor"><FontIcon x:Name="SensorIcon" FontSize="15"/></Button>
       <Button x:Name="SettingsButton" Style="{StaticResource Tab}" Click="OnSettings" Opacity="0.6"><FontIcon Glyph="&#xE713;" FontSize="15"/></Button>
     </StackPanel>
 
@@ -107,6 +108,7 @@
         <Border CornerRadius="14"><Border.Background><ImageBrush x:Name="CoverImage" Stretch="UniformToFill"/></Border.Background></Border>
       </Grid>
     </Border>
+    <Ellipse x:Name="SensorDot" Width="7" Height="7" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False"/>
     <StackPanel x:Name="Bars" Orientation="Horizontal" Spacing="2.5" Height="18" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False"/>
 
     <!-- Notification -->

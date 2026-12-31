@@ -69,6 +69,7 @@ public sealed partial class SettingsWindow : Window
         _calendarStatus = null;
         if (s.Calendar) CalendarLinkRow();
         Row("\uE896", Text.Downloads, Text.DownloadsHint, Toggle(s.Downloads, on => Settings.Update(x => x.Downloads = on)));
+        Row("\uE722", Text.Sensors, Text.SensorsHint, Toggle(s.Sensors, on => Settings.Update(x => x.Sensors = on)));
 
         Header(Text.Appearance);
         var screens = new List<(string, string)> { ("", Text.PrimaryScreen) };

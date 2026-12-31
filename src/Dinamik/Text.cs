@@ -70,6 +70,8 @@ static class Text
         _ => string.Create(CultureInfo.CurrentCulture, $"{n / 1073741824.0:0.00} GB"),
     };
 
+    public static string SensorOn(Sensor s) => s == Sensor.Camera ? T("Kamera kullanılıyor", "Camera in use") : T("Mikrofon kullanılıyor", "Microphone in use");
+
     public static string Pages => T("Sayfalar", "Pages");
     public static string ClipboardHint => T("Kopyaladıklarını adada tutar. Diske yazılmaz, Dinamik kapanınca silinir.", "Keeps what you copy in the island. Never saved to disk, gone when Dinamik closes.");
     public static string TimerHint => T("Geri sayım adada görünür, süre dolunca ses çalar.", "The countdown shows in the island and rings when it ends.");
@@ -77,6 +79,8 @@ static class Text
     public static string CalendarLink => T("Takvim bağlantısı", "Calendar link");
     public static string CalendarLinkHint => T("Google Takvim: Ayarlar > takvimin > iCal biçiminde gizli adres. Outlook ve iCloud'un yayınlama bağlantısı da olur. Şifreli saklanır.", "Google Calendar: Settings > your calendar > Secret address in iCal format. Outlook and iCloud publishing links work too. Stored encrypted.");
     public static string DownloadsHint => T("İndirilenler klasörüne inen dosyaların miktarı ve hızı.", "Amount and speed of files arriving in your Downloads folder.");
+    public static string Sensors => T("Kamera ve mikrofon uyarısı", "Camera and microphone notice");
+    public static string SensorsHint => T("Biri kullanılınca hangi uygulama olduğunu söyler, kullanım sürdükçe adada nokta yanar. Yeşil kamera, turuncu mikrofon.", "Names the app when one is used and keeps a dot in the island meanwhile. Green is the camera, orange the microphone.");
     public static string General => T("Genel", "General");
     public static string Appearance => T("Görünüm", "Appearance");
     public static string StartWithWindows => T("Windows ile başlat", "Start with Windows");

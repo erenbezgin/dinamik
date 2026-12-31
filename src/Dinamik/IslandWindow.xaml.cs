@@ -26,7 +26,7 @@ public sealed partial class IslandWindow : Window
 
     const double CanvasW = 460, CanvasH = 264;
     const int OpenTicks = 5, CloseTicks = 2; // of 80 ms each
-    static readonly TimeSpan NotificationTime = TimeSpan.FromSeconds(5), AlarmTime = TimeSpan.FromSeconds(20), ReminderTime = TimeSpan.FromSeconds(12), PausedMediaTime = TimeSpan.FromMinutes(2);
+    static readonly TimeSpan NotificationTime = TimeSpan.FromSeconds(5), AlarmTime = TimeSpan.FromSeconds(20), ReminderTime = TimeSpan.FromSeconds(12), SensorTime = TimeSpan.FromSeconds(3), PausedMediaTime = TimeSpan.FromMinutes(2);
 
     readonly nint _hwnd;
     readonly Native.SubclassProc _proc;
@@ -37,6 +37,7 @@ public sealed partial class IslandWindow : Window
     readonly Countdown _countdown;
     readonly CalendarService _calendar;
     readonly DownloadService _downloads;
+    readonly SensorService _sensors;
     readonly (View View, FrameworkElement Layer)[] _layers;
     readonly (Page Page, Button Tab)[] _tabs;
     readonly Queue<IslandNotification> _queue = new();
@@ -51,6 +52,7 @@ public sealed partial class IslandWindow : Window
     Page _page;
     bool _ready, _hover, _hidden;
     int _changing;
+    bool _dotShown;
     bool _resting, _clickedThrough;
     double _scale = 1;
     nint _monitor, _lastForeground;
@@ -78,6 +80,7 @@ public sealed partial class IslandWindow : Window
         CalendarView.ConnectRequested += () => SettingsRequested?.Invoke();
         _downloads = new DownloadService(DispatcherQueue);
         DownloadsView.Attach(_downloads);
+        _sensors = new SensorService(DispatcherQueue);
         _layers = [(View.Clock, ClockCompact), (View.Media, MediaCompact), (View.TimerSmall, TimerCompact), (View.DownloadSmall, DownloadCompact), (View.ClockOpen, ClockExpanded), (View.MediaOpen, MediaExpanded),
             (View.Clipboard, ClipboardView), (View.Timer, TimerView), (View.Calendar, CalendarView), (View.Downloads, DownloadsView), (View.Notification, NotificationView)];
         _tabs = [(Page.Home, HomeTab), (Page.Clipboard, ClipboardTab), (Page.Timer, TimerTab), (Page.Calendar, CalendarTab), (Page.Downloads, DownloadsTab)];
@@ -122,6 +125,8 @@ public sealed partial class IslandWindow : Window
         {
             if (!_hidden) Post(new(Text.DownloadDone, System.IO.Path.GetFileName(path), Text.ShowInFolder, null, null) { Glyph = "\uE896", Tapped = () => Explore($"/select,\"{path}\"") });
         };
+        _sensors.Changed += OnSensorsChanged;
+        _sensors.Started += use => { if (!_hidden) ShowSensor(use); };
         Settings.Changed += OnSettingsChanged;
     }
 
@@ -222,10 +227,10 @@ public sealed partial class IslandWindow : Window
 
     (double W, double H, double R) Shape(View v) => v switch
     {
-        View.Clock => (92, 34, 17),
-        View.Media => (236, 34, 17),
-        View.TimerSmall => (_countdown.Left.TotalHours >= 1 ? 124 : 104, 34, 17),
-        View.DownloadSmall => (124, 34, 17),
+        View.Clock => (92 + DotRoom, 34, 17),
+        View.Media => (236 + DotRoom, 34, 17),
+        View.TimerSmall => ((_countdown.Left.TotalHours >= 1 ? 124 : 104) + DotRoom, 34, 17),
+        View.DownloadSmall => (124 + DotRoom, 34, 17),
         View.ClockOpen => (300, 128, 34),
         View.MediaOpen => (380, 198, 36),
         View.Clipboard => (380, 236, 34),
@@ -234,6 +239,9 @@ public sealed partial class IslandWindow : Window
         View.Downloads => (360, 58 + Pages.DownloadsPage.RowHeight * Math.Clamp(_downloads.Items.Count, 1, 3), 34),
         _ => (380, 84, 32),
     };
+
+    /// <summary>The resting island widens a little to make room for the camera and microphone dot.</summary>
+    int DotRoom => _sensors.InUse.Count > 0 ? 20 : 0;
 
     View Wanted()
     {
@@ -268,6 +276,7 @@ public sealed partial class IslandWindow : Window
         CalendarTab.Visibility = Settings.Current.Calendar ? Visibility.Visible : Visibility.Collapsed;
         DownloadsTab.Visibility = _downloads.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (_page == Page.Downloads && _downloads.Items.Count == 0) _page = Page.Home;
+        SensorButton.Visibility = _sensors.InUse.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         HomeIcon.Glyph = _media.HasMedia ? "\uE8D6" : "\uE823";
         foreach (var (page, tab) in _tabs) tab.Opacity = page == _page ? 1 : 0.6;
         foreach (var (page, tab) in _tabs) tab.Background = page == _page ? _selectedTab : _plainTab;
@@ -300,8 +309,9 @@ public sealed partial class IslandWindow : Window
 
         bool growing = last is null || to.W * to.H >= from.W * from.H;
         MoveShape(to, growing, last is null);
-        if (last == next) return; // same content, only more or less of it
         MoveMediaParts(next, growing, last is null);
+        MoveDot(next, growing);
+        if (last == next) return; // same content, only more or less room
         foreach (var (view, layer) in _layers) Fade(layer, next == view);
         Fade(Tabs, IsOpen(next), false);
         UpdateBars();
@@ -419,6 +429,7 @@ public sealed partial class IslandWindow : Window
         _clipboard.Enable(Settings.Current.Clipboard);
         _calendar.Update();
         _downloads.Enable(Settings.Current.Downloads);
+        _sensors.Enable(Settings.Current.Sensors);
         if (Settings.Current.ShowNotifications) _notifications.Start(); else _notifications.Stop();
         WindowsBanners.Sync();
     }
@@ -440,7 +451,7 @@ public sealed partial class IslandWindow : Window
         shape.Shapes.Add(line);
         ElementCompositionPreview.SetElementChildVisual(OutlineHost, shape);
 
-        foreach (var layer in _layers.Select(l => l.Layer).Concat([Tabs, Cover, Bars]))
+        foreach (var layer in _layers.Select(l => l.Layer).Concat([Tabs, Cover, Bars, SensorDot]))
         {
             ElementCompositionPreview.SetIsTranslationEnabled(layer, true);
             var v = ElementCompositionPreview.GetElementVisual(layer);
@@ -453,6 +464,7 @@ public sealed partial class IslandWindow : Window
         _clipboard.Enable(Settings.Current.Clipboard);
         _calendar.Update();
         _downloads.Enable(Settings.Current.Downloads);
+        _sensors.Enable(Settings.Current.Sensors);
         _tick.Start();
         _hoverTimer.Start();
 #if DEBUG
@@ -519,7 +531,7 @@ public sealed partial class IslandWindow : Window
         float left = (float)(CanvasW - s.W) / 2;
         bool big = view == View.MediaOpen;
         Move(Cover, big ? new(left + 20, 52, 0) : new(left + 6, 5, 0), big ? 1f : 24f / 60f);
-        Move(Bars, big ? new(left + (float)s.W - 48, 73, 0) : new(left + (float)s.W - 34, 8, 0), 1f);
+        Move(Bars, big ? new(left + (float)s.W - 48, 73, 0) : new(left + (float)s.W - 34 - DotRoom * 0.6f, 8, 0), 1f);
 
         void Move(UIElement e, Vector3 to, float scale)
         {
@@ -535,10 +547,23 @@ public sealed partial class IslandWindow : Window
         }
     }
 
+    void MoveDot(View view, bool open)
+    {
+        bool visible = IsResting(view) && _sensors.InUse.Count > 0;
+        var v = ElementCompositionPreview.GetElementVisual(SensorDot);
+        bool appears = visible && !_dotShown;
+        _dotShown = visible;
+        Fade(SensorDot, visible, false);
+        if (!visible) return;
+        var to = new Vector3((float)(CanvasW + Shape(view).W) / 2 - 19, 13.5f, 0);
+        if (appears || !_animate) v.Properties.InsertVector3("Translation", to);
+        else Spring(v, "Translation", to, open);
+    }
+
     void Fade(FrameworkElement e, bool show, bool rise = true)
     {
         var v = ElementCompositionPreview.GetElementVisual(e);
-        bool interactive = show && e != Cover && e != Bars;
+        bool interactive = show && e != Cover && e != Bars && e != SensorDot;
         if (e.IsHitTestVisible == interactive && rise && !show) return; // already gone
         e.IsHitTestVisible = interactive;
         if (!_animate) { v.Opacity = show ? 1 : 0; return; }
@@ -691,6 +716,31 @@ public sealed partial class IslandWindow : Window
         double part = Math.Clamp(e.GetCurrentPoint(SeekBar).Position.X / SeekBar.ActualWidth, 0, 1);
         Progress.Width = SeekBar.ActualWidth * part;
         await _media.SeekAsync(_media.Duration * part);
+    }
+
+    // ---- Camera and microphone --------------------------------------------------------------------------
+
+    static readonly SolidColorBrush CameraColor = new(Windows.UI.Color.FromArgb(255, 48, 209, 88)), MicrophoneColor = new(Windows.UI.Color.FromArgb(255, 255, 159, 10));
+
+    void OnSensorsChanged()
+    {
+        if (_sensors.InUse.Count > 0)
+        {
+            bool camera = _sensors.InUse.Any(u => u.Sensor == Sensor.Camera); // the more sensitive one decides
+            SensorDot.Fill = SensorIcon.Foreground = camera ? CameraColor : MicrophoneColor;
+            SensorIcon.Glyph = Glyph(camera ? Sensor.Camera : Sensor.Microphone);
+            AutomationProperties.SetName(SensorButton, string.Join(", ", _sensors.InUse.Select(u => $"{Text.SensorOn(u.Sensor)}: {u.App}")));
+        }
+        Refresh();
+    }
+
+    static string Glyph(Sensor s) => s == Sensor.Camera ? "\uE722" : "\uE720";
+
+    void ShowSensor(SensorUse use) => Post(new(Text.SensorOn(use.Sensor), use.App, "", null, null) { Glyph = Glyph(use.Sensor), Time = SensorTime });
+
+    void OnSensor(object s, RoutedEventArgs e)
+    {
+        foreach (var use in _sensors.InUse) ShowSensor(use);
     }
 
     // ---- Notifications ----------------------------------------------------------------------------------
